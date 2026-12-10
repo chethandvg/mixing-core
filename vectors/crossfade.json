@@ -1,0 +1,28 @@
+{
+ "schema": "golden-vectors@1",
+ "description": "Crossfader gains (mpmath sin; exact fractions for the cut).",
+ "tolerance": {
+  "rel": 0,
+  "abs": 1e-15
+ },
+ "cases": [
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.0, "smooth"], "expected": [1.0, 0.0]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.0, "sharp"], "expected": [1.0, 0.0]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.1, "smooth"], "expected": [0.9876883405951378, 0.15643446504023087]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.1, "sharp"], "expected": [1.0, 1.0]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.25, "smooth"], "expected": [0.9238795325112867, 0.3826834323650898]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.25, "sharp"], "expected": [1.0, 1.0]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.5, "smooth"], "expected": [0.7071067811865476, 0.7071067811865476]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.5, "sharp"], "expected": [1.0, 1.0]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.7, "smooth"], "expected": [0.45399049973954686, 0.8910065241883678]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.7, "sharp"], "expected": [1.0, 1.0]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.9375, "smooth"], "expected": [0.0980171403295606, 0.9951847266721969]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.9375, "sharp"], "expected": [1.0, 1.0]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [1.0, "smooth"], "expected": [0.0, 1.0]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [1.0, "sharp"], "expected": [0.0, 1.0]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.03125, "smooth"], "expected": [0.9987954562051724, 0.049067674327418015]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.03125, "sharp"], "expected": [1.0, 0.5]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.999, "smooth"], "expected": [0.0015707956808308802, 0.9999987662997035]},
+  {"claim": "mix:CROSSFADE-CODE", "fn": "crossfade_gains", "args": [0.999, "sharp"], "expected": [0.016000000000000014, 1.0]}
+ ]
+}

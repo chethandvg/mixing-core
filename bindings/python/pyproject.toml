@@ -1,0 +1,27 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "mixing-core"
+version = "0.1.0"
+description = "The maths of a DJ mixer: three-band split, EQ, filter, crossfade, limiter and speed change, proved or tested."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Chethan Dandebala Venkatarama" }]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.22"]
+keywords = ["dj", "audio", "mixing", "dsp", "lean4", "formal-verification"]
+classifiers = [
+  "Programming Language :: Rust",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Mathematics",
+  "Topic :: Multimedia :: Sound/Audio",
+]
+
+[project.urls]
+Homepage = "https://chethandvg.github.io/frequencies-of-life/repos/mixing-core/"
+Repository = "https://github.com/chethandvg/mixing-core"
+
+[tool.maturin]
+module-name = "mixing_core"

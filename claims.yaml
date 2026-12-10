@@ -1,0 +1,124 @@
+# Claims ledger for mixing-core (schema evidence-kernel/claims@1, https://github.com/chethandvg/evidence-kernel).
+# Levels: P proved in Lean · V verified numerics · T tested · R referenced (DOI/PMID) · M model assumption.
+schema: evidence-kernel/claims@1
+repo: mixing-core
+prefix: mix
+claims:
+  - id: mix:LR4-SUM-IS-ALLPASS
+    version: 1.0.0
+    level: P
+    statement: "For the second-order Butterworth sections LP(s) = w²/D(s) and HP(s) = s²/D(s) with D(s) = s² + √2·w·s + w², LP(s)² + HP(s)² = N(s)/D(s) with N(s) = s² − √2·w·s + w², wherever D(s) ≠ 0: a fourth-order Linkwitz–Riley crossover sums to a second-order allpass."
+    proof: proofs/MixingCore/Crossover.lean#MixingCore.lr4_sum
+    notes: "The key step is MixingCore.num_mul_den, N·D = w⁴ + s⁴, which uses (√2)² = 2."
+  - id: mix:SPLIT-FLAT
+    version: 1.0.0
+    level: P
+    statement: "For any two crossovers with w₁, w₂ > 0 and any bilinear-transform constants c₁, c₂, the three bands low = AP₂·LP₁², mid = LP₂²·HP₁², high = HP₂²·HP₁² (each section taken at s = c·(z − 1)/(z + 1)) add up to AP₂·AP₁, whose magnitude is exactly 1 at every point z of the unit circle: the digital three-band split adds back to the whole sound with a flat magnitude at every frequency."
+    proof: proofs/MixingCore/Crossover.lean#MixingCore.split_flat
+    depends_on: ["mix:LR4-SUM-IS-ALLPASS@1"]
+    notes: "MixingCore.split_sum gives the sum, MixingCore.bilinear_re shows that the bilinear transform maps the unit circle to the imaginary axis, and MixingCore.ap_norm_imag that the allpass has magnitude 1 there. At z = −1 (the Nyquist frequency) Lean's division by zero gives s = 0, where the statement also holds. The Rust code takes w = 1 and c = 1/tan(π·f/sr) for each crossover; its floating-point coefficients are covered by mix:SECTION-COEFFICIENTS and mix:SPLIT-FLAT-CODE."
+  - id: mix:CROSSFADE-CONSTANT-POWER
+    version: 1.0.0
+    level: P
+    statement: "The smooth crossfader law a(x) = sin(π/2·(1 − x)), b(x) = sin(π/2·x) satisfies a² + b² = 1 at every position x; a(0) = 1, b(0) = 0, a(1) = 0, b(1) = 1; a(x) = b(1 − x); both are √2/2 at x = 1/2; b is strictly increasing on [0, 1]; and both lie in [0, 1] there."
+    proof: proofs/MixingCore/Crossfade.lean#MixingCore.smooth_power
+    notes: "The other parts are MixingCore.smooth_ends, smooth_symm, smooth_mid, smoothB_mono and smooth_range in the same file."
+  - id: mix:CROSSFADE-CUT
+    version: 1.0.0
+    level: P
+    statement: "The sharp crossfader law a(x) = min(1, (1 − x)/w), b(x) = min(1, x/w) with cut width w > 0 has both gains at exactly 1 for w ≤ x ≤ 1 − w, keeps each gain in [0, 1] for x in [0, 1], silences B at x = 0, and satisfies a(x) = b(1 − x)."
+    proof: proofs/MixingCore/Crossfade.lean#MixingCore.sharp_both_full
+    notes: "The other parts are MixingCore.sharp_range, sharp_zero, sharp_full and sharp_symm. The crate uses w = SHARP_CUT_WIDTH = 1/16."
+  - id: mix:LIMITER-GAIN-RULE
+    version: 1.0.0
+    level: P
+    statement: "For any input stream x, ceiling c > 0, release factor 0 ≤ r ≤ 1 and look-ahead L, with the required gain g(t) = c/|x(t)| when |x(t)| > c and 1 otherwise, m(t) the minimum of g over the last L + 1 samples, the envelope e(t) = min(m(t), 1 − (1 − e(t − 1))·r) starting from 1, or e(t) = m(t) at the times an arbitrary snap rule picks, and the applied gain the mean of the last L + 1 envelope values, the delayed sample satisfies |x(t − L)·gain(t)| ≤ c for every t ≥ L: the limiter's gain rule never lets a sample past the ceiling."
+    proof: proofs/MixingCore/Limiter.lean#MixingCore.limiter_output_le
+    notes: "MixingCore.average_le_required is the core step: each of the L + 1 envelope values is at most the window minimum at its time, and every one of those windows contains the leaving sample. The stream is padded with L silent samples in front, as the Rust limiter starts with an empty delay line and a gain of 1. The snap rule may be any: the Rust code sets the envelope to exactly 1 where m(t) = 1 and its floating-point release step has stopped moving the envelope just below 1 (mix:LIMITER-TRANSPARENT), which is m(t), so the theorem covers it; with no snap at all it is the plain release."
+  - id: mix:SECTION-COEFFICIENTS
+    version: 1.0.0
+    level: T
+    statement: "lowpass_coefficients, highpass_coefficients and allpass_coefficients (closed forms with K = tan(π·f/sr)) match the bilinear substitution s = (z − 1)/(K·(z + 1)) into 1/(s² + s/Q + 1), s²/(s² + s/Q + 1) and (s² − s/Q + 1)/(s² + s/Q + 1), expanded in 50-digit arithmetic, within 1e-13 relative or 1e-15 absolute, at sample rates from 8 to 96 kHz, cutoffs from 20 Hz to 20 kHz and Q from 0.5 to 4."
+    tests: [vectors/sections.json, src/biquad.rs]
+  - id: mix:SPLIT-RESPONSE
+    version: 1.0.0
+    level: T
+    statement: "split_response matches the magnitudes of the three bands and their sum, evaluated in 50-digit arithmetic from the analogue prototypes at s = i·tan(ω/2)/tan(π·f_c/sr) (no coefficients), within 1e-10; and split, run from rest in blocks of 128 frames, matches scipy.signal.lfilter with the 50-digit coefficients within 1e-10, for mono and stereo signals at 8, 44.1, 48 and 96 kHz."
+    tests: [vectors/split.json, tests/properties.rs]
+  - id: mix:SPLIT-FLAT-CODE
+    version: 1.0.0
+    level: T
+    statement: "In the floating-point code the sum of the three bands stays flat: from the coefficients, |low + mid + high| is within 1e-10 of 1 at 400 frequencies from 10 Hz to 0.98 of the Nyquist frequency at 8, 22.05, 44.1, 48, 96 and 192 kHz (the largest deviation measured was 5.9e-12, about 5e-11 dB, at 36 Hz and 192 kHz); from the impulse response of the running processor, the sum's magnitude is within 1e-9 of 1 at 60 frequencies at 8, 44.1, 48 and 96 kHz (measured 1.9e-13), and each band matches split_response within 1e-9 (measured 7.8e-13); each band is −6.02 dB within 0.01 dB at its crossover."
+    depends_on: ["mix:SPLIT-FLAT@1"]
+    tests: [tests/properties.rs]
+  - id: mix:EQ-UNITY
+    version: 1.0.0
+    level: T
+    statement: "With every band gain at 1, ThreeBandEq returns the sum of the split's three bands bit for bit, so it inherits the split's flat magnitude; with other gains, eq matches the gains times the scipy split, summed, within 1e-10."
+    depends_on: ["mix:SPLIT-FLAT-CODE@1"]
+    tests: [vectors/eq.json, tests/properties.rs]
+  - id: mix:EQ-KILL
+    version: 1.0.0
+    level: T
+    statement: "A killed band is removed exactly: once its 5 ms glide is over, the EQ's output equals the sum of the other two bands bit for bit. A band gain below MIN_BAND_GAIN (1e-15, about −300 dB) works as a kill: gains of 0, 1e-300, 1e-16 and just below 1e-15, and −301 and −6000 dB, gave the killed output bit for bit, and a gain of exactly 1e-15 did not. At 48 kHz a kill leaves a tone in the middle of that band this far down in the output (measured): low band at 50 Hz −55.9 dB, mid band at 790 Hz −34.3 dB, high band at 12.5 kHz −64.9 dB."
+    tests: [vectors/eq.json, tests/properties.rs, src/split.rs]
+    notes: "The mid band is only a decade wide, so the low and high bands' crossover slopes leave more of a mid tone than of a low or high one; that is a property of fourth-order Linkwitz–Riley crossovers at 250 Hz and 2.5 kHz, not of the kill."
+  - id: mix:FILTER-NEUTRAL
+    version: 1.0.0
+    level: T
+    statement: "With the DJ filter's control at 0 the output equals the input bit for bit, from the start and again after the control has been moved away and brought back (once the 5 ms glide is over); near 0 the filtered sound is blended in by min(1, |k|/0.05), matched within 1e-10 by the reference."
+    tests: [vectors/filter.json, tests/properties.rs]
+  - id: mix:FILTER-SIDES
+    version: 1.0.0
+    level: T
+    statement: "The DJ filter's control sweeps a low-pass from min(20 kHz, 0.45·sr) down to 20 Hz as k goes from 0 to −1 and a high-pass from 20 Hz up to the same top as k goes from 0 to +1, evenly in pitch; at a fixed setting its output equals the bilinear-transform low- or high-pass with the same cutoff and Q, run by scipy.signal.lfilter, within 1e-10 (and the crate's own Biquad within 1e-11; measured 3.7e-13); at 48 kHz a 1 kHz tone is left at −68.0 dB with k = −1 and −70.2 dB with k = +1 (measured); random sweeps with Edge up to 1 keep the output finite and below 8 for input within 1 (largest measured 5.45)."
+    tests: [vectors/filter.json, tests/properties.rs]
+  - id: mix:CROSSFADE-CODE
+    version: 1.0.0
+    level: T
+    statement: "crossfade_gains matches the laws evaluated in 50-digit arithmetic (exact fractions for the cut) within 1e-15; in floating point the smooth law gives exactly [1, 0] at x = 0 and [0, 1] at x = 1, a(x) equals b(1 − x) bit for bit, b never falls as x rises over 200 001 evenly spaced positions, and |a² + b² − 1| ≤ 1e-15 over those and 100 000 random positions (largest measured 4.4e-16); the sharp law's gains are exact; and the Crossfader applies exactly these gains once its glide is over."
+    depends_on: ["mix:CROSSFADE-CONSTANT-POWER@1", "mix:CROSSFADE-CUT@1"]
+    tests: [vectors/crossfade.json, tests/properties.rs, src/crossfade.rs]
+  - id: mix:LIMITER-CEILING
+    version: 1.0.0
+    level: T
+    statement: "No output sample of the Limiter is ever larger than the ceiling, for loud noise, bursts, spikes, square waves and NaN or infinite samples, at 44.1 to 96 kHz, one to three channels, look-aheads from 0.2 to 5 ms and any block size (a final clamp makes this exact in floating point); the delayed sample times the applied gain exceeds the ceiling by at most 1e-12 relative before that clamp (largest measured 6.4e-14), so the clamp removes only rounding; the applied gain equals a brute-force evaluation of the gain rule within 1e-12 (measured 2.4e-14); and limit matches a brute-force transcription of the rule within 1e-12."
+    depends_on: ["mix:LIMITER-GAIN-RULE@1"]
+    tests: [vectors/limiter.json, tests/properties.rs, src/limiter.rs]
+  - id: mix:LIMITER-TRANSPARENT
+    version: 1.0.0
+    level: T
+    statement: "Below the ceiling, once the release has finished, the Limiter's output is its input delayed by the look-ahead (round(lookahead_s·sr) frames, at least one), bit for bit. The release does finish: just below 1 the doubles are 2⁻⁵³ apart, so the release step stops moving the envelope about 2⁻⁵⁴/(1 − r) short of 1 (1.3e-13 for a 50 ms release at 48 kHz), and there, with nothing in the window to limit, the envelope is set to exactly 1. Checked from the start, and after 0.1 s of noise at twice full scale followed by noise at 0.5, at 8 to 96 kHz with one to three channels and release times from 5 ms to 2 s: the gain was exactly 1 and the output the delayed input, bit for bit, at most 31.8 release times after the burst (the bound is ln 2⁵⁴ ≈ 37.4 release times plus two look-aheads)."
+    tests: [vectors/limiter.json, tests/properties.rs]
+  - id: mix:SPEED-POSITION
+    version: 1.0.0
+    level: T
+    statement: "The Playhead keeps its position as an anchor plus n·rate, never summed step by step: after n output frames at rate r the position has moved by n·r within 2⁻⁵²·(|n·r| + 1) frames, and over several rates by the sum of those margins; checked in exact fixed-point arithmetic for 2000 random runs of up to six rates (from −3 to 40) of up to 2·10⁷ frames each (the largest error was 0.93 of the margin), and against exact fractions in the vectors."
+    tests: [vectors/speed.json, tests/properties.rs]
+  - id: mix:SPEED-INTERPOLATION
+    version: 1.0.0
+    level: T
+    statement: "Played at rate 1 or −1 from a whole frame, both interpolations return the track's samples exactly; the 4-point cubic Hermite (Catmull–Rom) interpolation reproduces a parabola and the linear one a straight line within 1e-13 (measured 6.7e-16); play matches the Hermite basis functions with Catmull–Rom tangents, at exact fractional positions in 50-digit arithmetic, within 1e-12; and a 220 Hz sine at 48 kHz played at rates 0.92, 1/1.08, 1.08 and −1 is the sine at that many times its frequency within 1e-6 (measured 3.8e-7)."
+    tests: [vectors/speed.json, tests/properties.rs, src/speed.rs]
+    notes: "No band-limiting is applied: at rates above 1 the highest frequencies of a track fold back (alias). That is acceptable for a tempo fader of a few per cent and is to be judged by ear for scratching."
+  - id: mix:RATE-PITCH-TEMPO
+    version: 1.0.0
+    level: T
+    statement: "rate_to_cents (pitch-math's cents of 1 to |rate|) matches 1200·log₂|rate| in 50-digit arithmetic within 1e-15 relative or 1e-12 absolute: 8 % faster is +133.24 cents and 8 % slower −144.35 cents; the cents of a product of rates are the sum of their cents within 1e-9; and rate_for_bpm (rhythm-units' speedup_for of the two tempos in hertz) is within 1e-15 relative of target/track."
+    tests: [vectors/speed.json, tests/properties.rs]
+  - id: mix:REALTIME
+    version: 1.0.0
+    level: T
+    statement: "The process and render calls of every processor allocate no memory: an allocation counter saw 0 allocations over 30 000 stereo frames at 48 kHz through a player, split, EQ, filter, crossfader and limiter with 60 control changes; and the output does not depend on the block size: blocks of 128 frames and random blocks of 1 to 2048 frames gave the same output bit for bit."
+    tests: [tests/realtime.rs]
+  - id: mix:NO-SUBNORMALS
+    version: 1.0.0
+    level: T
+    statement: "When the input falls silent, the split, the EQ and the DJ filter come to rest at exactly 0 and never pass through subnormal numbers: every 128 frames, counted from new or reset, filter memory smaller than FLUSH_BELOW (1e-30) is set to 0. After 0.5 s of stereo noise and then silence, at 8, 48 and 192 kHz, for the split, an EQ with a boost and a kill, an EQ with every band gain at 1e-300 or −6000 dB (below MIN_BAND_GAIN, 1e-15, so they work as kills), an EQ with every band gain at MIN_BAND_GAIN or −300 dB, and the filter at seven control positions from −1 to 1 with Edge 0 and 1, no output sample and no value of the filter memory was ever subnormal, and all of them were exactly 0 within 10 s of silence and stayed 0 (the slowest measured was 4.24 s, the low-pass at k = −1 with Edge 1 at 8 kHz). The flush covers the filters' memory, not the input: subnormal input samples (a track holding 1e-310, say) are passed through as given, into the output and, until the next flush, the filter memory."
+    tests: [src/biquad.rs]
+    notes: "The bound behind the flush (poles at least √2 − 1 from 0, Q ≥ 1/√2) holds for the sections of the split, the EQ and the DJ filter (checked in src/biquad.rs); Biquad::tick used on its own does not flush."
+  - id: mix:INPUT-VALIDATION
+    version: 1.0.0
+    level: T
+    statement: "Invalid input (a cutoff at or above the Nyquist frequency, a sample rate below 8 kHz, a buffer that is not a whole number of frames, a control, Edge or fader position out of range, an unknown curve or interpolation, a ceiling above full scale, a look-ahead of less than one frame or above 0.1 s, a release time of 0 or less or above 10 s, a position or rate out of range, a tempo or rate of 0) is rejected with an error in every binding, never a panic."
+    tests: [vectors/errors.json, tests/properties.rs, src/lib.rs]

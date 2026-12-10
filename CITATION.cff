@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it using these metadata."
+type: software
+title: "Mixing core"
+abstract: "The maths of a DJ mixer: three-band split, EQ, filter, crossfade, limiter and speed change, proved or tested."
+authors:
+  - given-names: "Chethan"
+    family-names: "Dandebala Venkatarama"
+    alias: "chethandvg"
+    orcid: "https://orcid.org/0009-0006-6099-343X"
+repository-code: "https://github.com/chethandvg/mixing-core"
+url: "https://chethandvg.github.io/frequencies-of-life/repos/mixing-core/"
+license: Apache-2.0
+version: 0.1.0
+date-released: "2026-12-10"
+keywords:
+  - dj
+  - audio
+  - mixing
+  - dsp
+  - lean4
+  - formal-verification

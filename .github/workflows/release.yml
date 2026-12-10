@@ -1,0 +1,82 @@
+name: release
+
+# A version tag publishes. The repository's whole ci runs first, with the packages built for
+# every platform they are published for; then PyPI, npm and crates.io get them, one after the
+# other; last comes the GitHub release, which Zenodo archives. A manual run on a branch is a
+# dry run: it checks and builds everything and uploads nothing. A manual run on a tag publishes
+# that tag, which is how a release that stopped half way is finished.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true
+
+  # The upload jobs stay in this file: PyPI's trusted publishing does not accept a job that
+  # lives in a reusable workflow, and crates.io and npm check this workflow's file name. They
+  # run one after the other. PyPI is first because it checks the most about a package, and
+  # crates.io last because it can take nothing back: if one fails, nothing after it has been
+  # uploaded, and the failed job can be run again.
+  pypi:
+    needs: checks
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: python-dist-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          skip-existing: true
+
+  npm:
+    needs: pypi
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+      - uses: chethandvg/.github/actions/publish-npm@v1
+        with:
+          token: ${{ secrets.NPM_TOKEN }}
+
+  crates-io:
+    needs: npm
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: chethandvg/.github/actions/publish-crate@v1
+        with:
+          token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+  release:
+    needs: crates-io
+    permissions:
+      contents: write
+    uses: chethandvg/.github/.github/workflows/release.yml@v1

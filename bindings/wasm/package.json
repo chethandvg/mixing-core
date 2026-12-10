@@ -1,0 +1,49 @@
+{
+  "name": "@chethandvg/mixing-core",
+  "version": "0.1.0",
+  "description": "The maths of a DJ mixer: three-band split, EQ, filter, crossfade, limiter and speed change, proved or tested.",
+  "license": "Apache-2.0",
+  "author": "Chethan Dandebala Venkatarama",
+  "homepage": "https://chethandvg.github.io/frequencies-of-life/repos/mixing-core/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chethandvg/mixing-core.git",
+    "directory": "bindings/wasm"
+  },
+  "keywords": ["dj", "audio", "mixing", "dsp", "lean4", "formal-verification"],
+  "main": "./pkg/node/mixing_core_wasm.js",
+  "types": "./pkg/node/mixing_core_wasm.d.ts",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./pkg/node/mixing_core_wasm.d.ts",
+        "default": "./pkg/node/mixing_core_wasm.js"
+      },
+      "default": {
+        "types": "./pkg/web/mixing_core_wasm.d.ts",
+        "default": "./pkg/web/mixing_core_wasm.js"
+      }
+    },
+    "./node": {
+      "types": "./pkg/node/mixing_core_wasm.d.ts",
+      "default": "./pkg/node/mixing_core_wasm.js"
+    },
+    "./web": {
+      "types": "./pkg/web/mixing_core_wasm.d.ts",
+      "default": "./pkg/web/mixing_core_wasm.js"
+    },
+    "./pkg/*": "./pkg/*",
+    "./package.json": "./package.json"
+  },
+  "files": ["pkg/node/", "pkg/web/", "LICENSE", "NOTICE"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "cargo build --release --target wasm32-unknown-unknown && wasm-bindgen --target nodejs --out-dir pkg/node target/wasm32-unknown-unknown/release/mixing_core_wasm.wasm && wasm-bindgen --target web --out-dir pkg/web target/wasm32-unknown-unknown/release/mixing_core_wasm.wasm && node -e \"require('fs').writeFileSync('pkg/web/package.json', JSON.stringify({ type: 'module' }) + '\\n')\"",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "golden-vectors": "github:chethandvg/evidence-kernel#v0.1.0"
+  }
+}

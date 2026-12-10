@@ -1,0 +1,29 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # release.yml calls this workflow before it uploads anything.
+  workflow_call:
+    inputs:
+      full:
+        description: Build all five wheels, as a release needs; otherwise the Linux x86-64 wheel only.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    uses: chethandvg/.github/.github/workflows/rust-ci.yml@v1
+  python:
+    uses: chethandvg/.github/.github/workflows/py-bindings-ci.yml@v1
+  wasm:
+    uses: chethandvg/.github/.github/workflows/wasm-ci.yml@v1
+  packages:
+    uses: chethandvg/.github/.github/workflows/package-build.yml@v1
+    with:
+      full: ${{ inputs.full || false }}

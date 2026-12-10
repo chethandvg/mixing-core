@@ -1,0 +1,38 @@
+{
+ "schema": "golden-vectors@1",
+ "description": "Invalid input is rejected with an error in every binding (the crate's own input rules).",
+ "tolerance": {
+  "rel": 0,
+  "abs": 0
+ },
+ "cases": [
+  {"claim": "mix:INPUT-VALIDATION", "fn": "lowpass_coefficients", "args": [48000, 24000, 0.7], "error": true, "note": "the cutoff at the Nyquist frequency"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "highpass_coefficients", "args": [48000, 1000, 0], "error": true, "note": "a quality factor of 0"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "allpass_coefficients", "args": [48000, -5, 0.7], "error": true, "note": "a negative cutoff"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "split_response", "args": [48000, 0], "error": true, "note": "a frequency of 0"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "split_response", "args": [4000, 100], "error": true, "note": "a sample rate below MIN_SR"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "split", "args": [[0.1, 0.2, 0.3], 2, 48000], "error": true, "note": "not a whole number of frames"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "split", "args": [[0.1, 0.2, 0.3, 0.4], 0, 48000], "error": true, "note": "no channels"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "eq", "args": [[0.1, 0.2, 0.3, 0.4], 1, 48000, [1.0, 1.0]], "error": true, "note": "two gains instead of three"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "eq", "args": [[0.1, 0.2, 0.3, 0.4], 1, 48000, [1.0, -1.0, 1.0]], "error": true, "note": "a negative gain"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "dj_filter", "args": [[0.1, 0.2, 0.3, 0.4], 1, 48000, 1.5, 0.0], "error": true, "note": "the control beyond +1"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "dj_filter", "args": [[0.1, 0.2, 0.3, 0.4], 1, 48000, 0.5, -0.1], "error": true, "note": "a negative Edge"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "filter_cutoff", "args": [-1.2, 48000], "error": true, "note": "the control beyond -1"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "filter_q", "args": [2.0], "error": true, "note": "Edge above 1"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "filter_mix", "args": [1.01], "error": true, "note": "the control beyond +1"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "crossfade_gains", "args": [1.5, "smooth"], "error": true, "note": "the fader beyond the B end"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "crossfade_gains", "args": [0.5, "linear"], "error": true, "note": "an unknown curve"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "limit", "args": [[0.1, 0.2, 0.3, 0.4], 1, 48000, 1.0, 0.001, 0.05], "error": true, "note": "a ceiling above full scale"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "limit", "args": [[0.1, 0.2, 0.3, 0.4], 1, 48000, 0.0, 0.2, 0.05], "error": true, "note": "a look-ahead above MAX_LOOKAHEAD_SECONDS"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "limit", "args": [[0.1, 0.2, 0.3, 0.4], 1, 48000, 0.0, 0.001, 0.0], "error": true, "note": "a release time of 0"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "limit", "args": [[0.1, 0.2, 0.3, 0.4], 1, 48000, 0.0, 0.001, 10.5], "error": true, "note": "a release time above MAX_RELEASE_SECONDS"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "limiter_latency", "args": [48000, 1e-05], "error": true, "note": "a look-ahead of less than one frame"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "play", "args": [[0.1, 0.2, 0.3, 0.4], 1, 0.0, 1.0, 4, "sinc"], "error": true, "note": "an unknown interpolation"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "play", "args": [[0.1, 0.2, 0.3, 0.4], 1, 1e+300, 1.0, 4, "cubic"], "error": true, "note": "a start beyond MAX_POSITION"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "play", "args": [[0.1, 0.2, 0.3, 0.4], 1, 0.0, 10000000.0, 4, "cubic"], "error": true, "note": "a rate above 1e6"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "position_after", "args": [0.0, [1.0, 1.0], [5]], "error": true, "note": "rates and frames differ in length"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "rate_to_cents", "args": [0.0], "error": true, "note": "a stopped deck has no pitch"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "rate_for_bpm", "args": [0.0, 120.0], "error": true, "note": "a tempo of 0"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "rate_for_bpm", "args": [120.0, -1.0], "error": true, "note": "a negative tempo"}
+ ]
+}
