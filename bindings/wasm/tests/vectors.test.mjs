@@ -26,3 +26,15 @@ test("signals are typed arrays, the middle of the filter is exact, errors throw"
   assert.throws(() => impl.crossfade_gains(0.5, "linear"), /curve/);
   assert.throws(() => impl.split_response(4000, 100), /MIN_SR/);
 });
+
+test("the key-keeping stage gives back the input at rate 1 and keeps the length", () => {
+  const x = Float64Array.from({ length: 2 * 4000 }, (_, i) => Math.sin(i * 0.11) * 0.4);
+  const y = impl.key_lock(x, 2, 8000, 1);
+  assert.ok(y instanceof Float64Array && y.length === x.length);
+  assert.ok(y.every((v, i) => Math.abs(v - x[i]) < 1e-6));
+  assert.equal(impl.key_lock(x, 2, 8000, 1.25).length, 2 * 3200);
+  const [start, ahead, change] = impl.key_lock_timing(48000, 1.08);
+  assert.ok(start === 2048 && ahead > start && change % 256 === 0);
+  assert.throws(() => impl.key_lock(x, 2, 8000, 2.5), /KEYLOCK_MAX_RATE/);
+  assert.throws(() => impl.key_lock(x, 1.5, 8000, 1), /channels must be a whole number/);
+});

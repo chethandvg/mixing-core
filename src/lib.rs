@@ -24,6 +24,11 @@
 //!   forwards or backwards, with 4-point cubic Hermite (Catmull–Rom) or linear
 //!   interpolation and exact position accounting; [`rate_to_cents`] and
 //!   [`rate_for_bpm`] give the pitch and tempo of a rate.
+//! * **Keeping the key** ([`KeyLock`], [`key_lock`]): a held track from half to
+//!   double speed with its pitch kept, in real time, with onset handling for
+//!   sharp beats; [`key_lock_timing`] gives its delays.
+//! * **Control glide** ([`Ramp`], [`ramp_frames`]): the straight glide over
+//!   [`RAMP_SECONDS`] that every processor uses, for an engine's own controls.
 //!
 //! **Real-time safe.** Every processor is set up by its `new` (which allocates
 //! all its state) and then works in place on interleaved buffers through
@@ -61,6 +66,7 @@ use std::fmt;
 mod biquad;
 mod crossfade;
 mod filter;
+mod keylock;
 mod limiter;
 mod ramp;
 mod speed;
@@ -74,10 +80,15 @@ pub use filter::{
     DjFilter, EDGE_MAX_Q, FILTER_BLEND, FILTER_HIGH_HZ, FILTER_LOW_HZ, FILTER_MAX_FRACTION,
     dj_filter, filter_cutoff, filter_mix, filter_q,
 };
+pub use keylock::{
+    KEYLOCK_MAX_RATE, KEYLOCK_MAX_SR, KEYLOCK_MIN_RATE, KeyLock, KeyLockTiming, key_lock,
+    key_lock_timing,
+};
 pub use limiter::{
     LOOKAHEAD_SECONDS, Limiter, MAX_LOOKAHEAD_SECONDS, MAX_RELEASE_SECONDS, RELEASE_SECONDS, limit,
     limiter_latency,
 };
+pub use ramp::{Ramp, ramp_frames};
 pub use speed::{
     Interpolation, MAX_POSITION, Player, Playhead, Sample, play, position_after, rate_for_bpm,
     rate_to_cents,
@@ -240,7 +251,7 @@ fn same_length(name: &'static str, len: usize, expected: usize) -> Result<()> {
 }
 
 /// The frames of a ramp of [`RAMP_SECONDS`] at `sr` (at least 1).
-fn ramp_frames(sr: f64) -> u32 {
+fn ramp_len(sr: f64) -> u32 {
     (sr * RAMP_SECONDS).round().max(1.0) as u32
 }
 
@@ -274,7 +285,7 @@ mod tests {
             unknown_name("curve", "\"smooth\" or \"sharp\"").to_string(),
             "curve must be \"smooth\" or \"sharp\""
         );
-        assert_eq!(ramp_frames(48_000.0), 240);
+        assert_eq!(ramp_len(48_000.0), 240);
         let e: MixError = pitch_math::cents(0.0, 1.0).unwrap_err().into();
         assert!(e.to_string().contains("accepted by pitch-math"));
     }

@@ -50,6 +50,20 @@ def test_signals_are_numpy_arrays_and_the_middle_is_exact():
     assert np.array_equal(mc.eq(x, 2, 48000, [1.0, 1e-300, 1.0]), mc.eq(x, 2, 48000, [1.0, 0.0, 1.0]))
 
 
+def test_key_lock_keeps_length_and_gives_back_the_input_at_rate_one():
+    rng = np.random.default_rng(2)
+    x = rng.uniform(-0.5, 0.5, 2 * 4000)
+    y = mc.key_lock(x, 2, 8000, 1.0)
+    assert isinstance(y, np.ndarray) and y.dtype == np.float64 and y.shape == x.shape
+    assert np.max(np.abs(y - x)) < 1e-6
+    assert mc.key_lock(x, 2, 8000, 1.25).shape == (2 * 3200,)
+    start, ahead, change = mc.key_lock_timing(48000, 1.08)
+    assert start == 2048 and ahead > start and change % 256 == 0
+    assert (mc.KEYLOCK_MIN_RATE, mc.KEYLOCK_MAX_RATE, mc.KEYLOCK_MAX_SR) == (0.5, 2.0, 384000)
+    with pytest.raises(ValueError, match="KEYLOCK_MAX_RATE"):
+        mc.key_lock(x, 2, 8000, 2.5)
+
+
 def test_errors():
     with pytest.raises(ValueError, match="curve"):
         mc.crossfade_gains(0.5, "linear")

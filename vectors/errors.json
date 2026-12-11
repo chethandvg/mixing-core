@@ -33,6 +33,13 @@
   {"claim": "mix:INPUT-VALIDATION", "fn": "position_after", "args": [0.0, [1.0, 1.0], [5]], "error": true, "note": "rates and frames differ in length"},
   {"claim": "mix:INPUT-VALIDATION", "fn": "rate_to_cents", "args": [0.0], "error": true, "note": "a stopped deck has no pitch"},
   {"claim": "mix:INPUT-VALIDATION", "fn": "rate_for_bpm", "args": [0.0, 120.0], "error": true, "note": "a tempo of 0"},
-  {"claim": "mix:INPUT-VALIDATION", "fn": "rate_for_bpm", "args": [120.0, -1.0], "error": true, "note": "a negative tempo"}
+  {"claim": "mix:INPUT-VALIDATION", "fn": "rate_for_bpm", "args": [120.0, -1.0], "error": true, "note": "a negative tempo"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock", "args": [[0.1, -0.2, 0.3, -0.4], 2, 8000, 0.4], "error": true, "note": "a rate below KEYLOCK_MIN_RATE"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock", "args": [[0.1, -0.2, 0.3, -0.4], 2, 8000, 2.5], "error": true, "note": "a rate above KEYLOCK_MAX_RATE"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock", "args": [[0.1, -0.2, 0.3, -0.4], 2, 4000, 1.0], "error": true, "note": "a sample rate below MIN_SR"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock", "args": [[0.1, -0.2, 0.3, -0.4], 2, 400000, 1.0], "error": true, "note": "a sample rate above KEYLOCK_MAX_SR"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock", "args": [[0.1, -0.2, 0.3], 2, 8000, 1.0], "error": true, "note": "not a whole number of frames"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock", "args": [[0.1, -0.2, 0.3, -0.4], 0, 8000, 1.0], "error": true, "note": "no channels"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock_timing", "args": [48000, 0.3], "error": true, "note": "a rate below KEYLOCK_MIN_RATE"}
  ]
 }

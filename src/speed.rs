@@ -174,12 +174,29 @@ impl Player {
     /// Fills the interleaved buffer `out` with the track read from the current
     /// position on, moving the position by the rate for each frame.
     pub fn render<S: Sample>(&mut self, track: &[S], out: &mut [f64]) -> Result<()> {
+        self.render_offset(track, 0, out)
+    }
+
+    /// [`render`](Self::render) from a piece of a longer track: `piece` holds
+    /// the frames from frame `first` of the whole track on, and the play
+    /// position counts frames of the whole track. Frames outside the piece read
+    /// as silence. An engine that keeps its track in pieces copies the frames a
+    /// block needs into `piece` and keeps one Playhead for the whole track, so
+    /// the sound is the same bit for bit however the stream is cut into blocks
+    /// (`mix:PLAYER-OFFSET`).
+    pub fn render_offset<S: Sample>(
+        &mut self,
+        piece: &[S],
+        first: i64,
+        out: &mut [f64],
+    ) -> Result<()> {
         let ch = self.channels;
-        let len = frames("track", track.len(), ch)? as i64;
+        let len = frames("piece", piece.len(), ch)? as i64;
         frames("out", out.len(), ch)?;
         let at = |i: i64, c: usize| -> f64 {
-            if (0..len).contains(&i) {
-                track[i as usize * ch + c].to_f64()
+            let k = i.saturating_sub(first);
+            if (0..len).contains(&k) {
+                piece[k as usize * ch + c].to_f64()
             } else {
                 0.0
             }
@@ -294,6 +311,54 @@ mod tests {
         assert!(rate_to_cents(0.0).is_err());
         assert!((rate_to_cents(1.08).unwrap() - 133.237_6).abs() < 1e-3);
         assert!((rate_for_bpm(120.0, 126.0).unwrap() - 1.05).abs() < 1e-15);
+    }
+
+    #[test]
+    fn a_track_read_in_pieces_plays_the_same_bit_for_bit() {
+        // mix:PLAYER-OFFSET: one Playhead for the whole track, the frames each
+        // block needs copied into a piece, blocks of random sizes and random
+        // rate changes: the same samples as one render of the whole track.
+        let mut rng = signal_core::SplitMix64::new(5);
+        let track: Vec<f64> = (0..2 * 4000).map(|_| rng.uniform(-1.0, 1.0)).collect();
+        for interp in [Interpolation::Cubic, Interpolation::Linear] {
+            let mut whole = Player::new(2, interp).unwrap();
+            let mut cut = whole;
+            whole.head = Playhead::new(17.25).unwrap();
+            cut.head = whole.head;
+            let (mut a, mut b) = (vec![0.0; 2 * 3000], vec![0.0; 2 * 3000]);
+            let mut piece = vec![0.0; 2 * 400];
+            let mut done = 0;
+            while done < 3000 {
+                let n = ((rng.next_u64() % 97) as usize + 1).min(3000 - done);
+                if rng.next_u64() % 3 == 0 {
+                    let r = rng.uniform(-1.3, 1.3);
+                    whole.head.set_rate(r).unwrap();
+                    cut.head.set_rate(r).unwrap();
+                }
+                whole
+                    .render(&track, &mut a[2 * done..2 * (done + n)])
+                    .unwrap();
+                let (w, _) = cut.head.position();
+                let first = w - 140;
+                for (f, v) in piece.chunks_exact_mut(2).enumerate() {
+                    let k = first + f as i64;
+                    let inside = (0..4000).contains(&k);
+                    v[0] = if inside { track[2 * k as usize] } else { 0.0 };
+                    v[1] = if inside {
+                        track[2 * k as usize + 1]
+                    } else {
+                        0.0
+                    };
+                }
+                cut.render_offset(&piece, first, &mut b[2 * done..2 * (done + n)])
+                    .unwrap();
+                done += n;
+            }
+            assert!(a.iter().zip(&b).all(|(u, v)| u.to_bits() == v.to_bits()));
+            assert!(a.iter().any(|v| *v != 0.0));
+        }
+        let mut p = Player::new(2, Interpolation::Cubic).unwrap();
+        assert!(p.render_offset(&[0.0; 3], 0, &mut [0.0; 2]).is_err());
     }
 
     #[test]

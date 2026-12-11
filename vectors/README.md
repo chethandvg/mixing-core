@@ -10,9 +10,10 @@ The vectors are written by [`generate.py`](generate.py) from references that sha
 - the crossfader: `sin` in 50-digit arithmetic, and exact fractions for the cut;
 - the limiter: a brute-force transcription of the gain rule, with the window minimum and the mean recomputed in full for every frame (`math.fsum`), where the crate keeps a sliding minimum and a running sum;
 - the play position in exact fractions, and the interpolation from the Hermite basis functions with Catmull–Rom tangents in 50-digit arithmetic (the crate uses the polynomial's coefficients);
-- cents in 50-digit arithmetic and tempo ratios in exact fractions.
+- cents in 50-digit arithmetic and tempo ratios in exact fractions;
+- keeping the key, where the answer needs no reference: at rate 1 the output is the input itself, and silence stays silence, `round(frames / rate)` frames long.
 
-Nothing in the oracle calls the Rust code. Regenerate with:
+Nothing in the oracle calls the Rust code. One file is not the oracle's: `keylock-regression.json` is the key-keeping stage's own output at rates other than 1, written by `cargo run --example keylock_vectors`. No independent reference exists for that method, so it is no evidence that the output is right; it pins the output so that the Rust crate, the Python bindings and the WebAssembly bindings give the same numbers and any change shows. Regenerate with:
 
 ```bash
 python vectors/generate.py   # needs numpy, scipy and mpmath
@@ -27,9 +28,11 @@ python vectors/generate.py   # needs numpy, scipy and mpmath
 | [`crossfade.json`](crossfade.json) | `crossfade_gains` | 1e-15 |
 | [`limiter.json`](limiter.json) | `limit`, `limiter_latency` | 1e-12 |
 | [`speed.json`](speed.json) | `play`, `rate_to_cents`, `rate_for_bpm` (1e-15 relative or 1e-12); `position_after` (the stated margin of each case) | as listed |
+| [`keylock.json`](keylock.json) | `key_lock` at rate 1 and on silence | 1e-6 |
+| [`keylock-regression.json`](keylock-regression.json) | `key_lock` at rates 0.5 to 2 (the crate's own output) | 1e-6 |
 | [`errors.json`](errors.json) | invalid input, in every function (the crate's own input rules, not oracle output) | — |
 
-The eight files hold 180 cases: 152 with expected outputs from the references above and 28 invalid inputs that must be rejected.
+The ten files hold 200 cases: 160 with expected outputs from the references above, 5 regression cases and 35 invalid inputs that must be rejected.
 
 ## Why these tolerances
 
@@ -39,6 +42,7 @@ Tolerances are `max(abs, rel · |expected|)`.
 - **Signals, 1e-10:** the reference and the crate run the same recursions in different code (and the DJ filter in a different structure), so their rounding differs; the poles of the 250 Hz sections lie close to the unit circle (radius about 0.98 at 48 kHz), which magnifies rounding in the recursion. The property tests measured differences of at most 7.8e-13 between the running filters and their exact responses, so 1e-10 leaves a margin of over a hundredfold. The magnitudes from `split_response` are computed from rounded coefficients; the largest deviation of the sum from 1 measured at the vectors' sample rates was 1.7e-12 (at 96 kHz).
 - **Crossfader, 1e-15:** one `sin` of a value up to π/2, within about one unit in the last place (1.1 × 10⁻¹⁶ at 1).
 - **Limiter, 1e-12:** the crate's running sum of up to `L + 1` envelope values drifts by rounding between its re-sums, once per window; the property tests measured a gain difference of at most 2.4e-14 from the brute-force rule, and the signals stay within ±10.
+- **Keeping the key, 1e-6:** the stage works in 32-bit floats; at rate 1 its output differed from its input by at most 1.4e-7 in the tests, and its WebAssembly build's output from the native build's by at most 6.8e-8 over 2 s.
 - **Speed:** `play` reads the track at a position computed with at most `2⁻⁵²·(|n·r| + 1)` frames of error (under 10⁻¹³ frames for these cases), times a slope of at most a few units per frame, plus the rounding of a cubic: 1e-12 absolute. `rate_to_cents` is a `log2` (1e-15 relative), `rate_for_bpm` three roundings (under 4 × 10⁻¹⁶ relative). Each `position_after` case carries its own tolerance, the stated margin `Σ 2⁻⁵²·(|nᵢ·rᵢ| + 1)`, and the generator checks that the exact position is farther than that from a whole frame, so the whole part must match exactly.
 
 ## What the cases cover

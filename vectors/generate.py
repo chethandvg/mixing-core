@@ -436,6 +436,43 @@ def error_cases() -> list[dict]:
     ]
 
 
+def keylock_cases() -> list[dict]:
+    """The key-keeping stage where the answer needs no reference: at rate 1 the output is the
+    input itself, and silence stays silence at any rate, round(frames / rate) frames long.
+    Its own random numbers, so that the other files do not change."""
+    rng = np.random.default_rng(20261211)
+    cases = []
+    for frames, channels, sr in [(300, 1, 8000), (400, 2, 8000), (250, 2, 16000), (200, 2, 44100)]:
+        x = signal(frames, channels, 0.5, rng)
+        cases.append(case("mix:KEYLOCK-IDENTITY", "key_lock", [x, channels, sr, 1.0], x, f"{sr} Hz, rate 1: the input"))
+    for rate in [0.5, 0.92, 1.08, 2.0]:
+        frames = 300
+        out = round(frames / rate)
+        cases.append(
+            case(
+                "mix:KEYLOCK-TIMING",
+                "key_lock",
+                [[0.0] * (2 * frames), 2, 8000, rate],
+                [0.0] * (2 * out),
+                f"silence at rate {rate}: round({frames} / {rate}) = {out} frames",
+            )
+        )
+    return cases
+
+
+def keylock_errors() -> list[dict]:
+    x = [0.1, -0.2, 0.3, -0.4]
+    return [
+        error("key_lock", [x, 2, 8000, 0.4], "a rate below KEYLOCK_MIN_RATE"),
+        error("key_lock", [x, 2, 8000, 2.5], "a rate above KEYLOCK_MAX_RATE"),
+        error("key_lock", [x, 2, 4000, 1.0], "a sample rate below MIN_SR"),
+        error("key_lock", [x, 2, 400000, 1.0], "a sample rate above KEYLOCK_MAX_SR"),
+        error("key_lock", [x[:3], 2, 8000, 1.0], "not a whole number of frames"),
+        error("key_lock", [x, 0, 8000, 1.0], "no channels"),
+        error("key_lock_timing", [48000, 0.3], "a rate below KEYLOCK_MIN_RATE"),
+    ]
+
+
 if __name__ == "__main__":
     splits, eqs = split_cases()
     write(
@@ -476,8 +513,14 @@ if __name__ == "__main__":
         {"rel": 1e-15, "abs": 1e-12},
     )
     write(
+        "keylock",
+        "The key-keeping stage where the answer needs no reference: the input at rate 1, silence at any rate.",
+        keylock_cases(),
+        {"rel": 0, "abs": 1e-6},
+    )
+    write(
         "errors",
         "Invalid input is rejected with an error in every binding (the crate's own input rules).",
-        error_cases(),
+        error_cases() + keylock_errors(),
         {"rel": 0, "abs": 0},
     )

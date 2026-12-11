@@ -6,8 +6,8 @@
 use crate::biquad::{Biquad, C, Flush};
 use crate::ramp::Ramp;
 use crate::{
-    Result, channel_count, finite_non_negative, frames, in_blocks, ramp_frames, require,
-    same_length, sample_rate,
+    Result, channel_count, finite_non_negative, frames, in_blocks, ramp_len, require, same_length,
+    sample_rate,
 };
 
 /// The crossover between the low and the mid band, in Hz.
@@ -187,7 +187,7 @@ pub struct ThreeBandEq {
 impl ThreeBandEq {
     /// An EQ at sample rate `sr` for `channels` interleaved channels, every gain at 1.
     pub fn new(sr: u32, channels: usize) -> Result<Self> {
-        let len = ramp_frames(sample_rate(sr)?);
+        let len = ramp_len(sample_rate(sr)?);
         Ok(Self {
             split: Split::new(sr, channels)?,
             gain: [1.0; 3],

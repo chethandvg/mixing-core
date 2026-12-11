@@ -5,7 +5,7 @@
 
 use crate::biquad::Flush;
 use crate::ramp::Ramp;
-use crate::{Result, channel_count, frames, in_blocks, ramp_frames, sample_rate, within};
+use crate::{Result, channel_count, frames, in_blocks, ramp_len, sample_rate, within};
 use std::f64::consts::PI;
 
 /// The lowest cutoff of the sweep, in Hz (the low-pass at −1, the high-pass near 0).
@@ -115,7 +115,7 @@ impl DjFilter {
     /// A filter at sample rate `sr` for `channels` interleaved channels, in the
     /// middle (passing the sound unchanged) with Edge 0.
     pub fn new(sr: u32, channels: usize) -> Result<Self> {
-        let len = ramp_frames(sample_rate(sr)?);
+        let len = ramp_len(sample_rate(sr)?);
         Ok(Self {
             sr,
             channels: channel_count(channels)?,

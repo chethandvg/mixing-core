@@ -118,7 +118,58 @@ claims:
     tests: [src/biquad.rs]
     notes: "The bound behind the flush (poles at least √2 − 1 from 0, Q ≥ 1/√2) holds for the sections of the split, the EQ and the DJ filter (checked in src/biquad.rs); Biquad::tick used on its own does not flush."
   - id: mix:INPUT-VALIDATION
+    version: 1.1.0
+    level: T
+    statement: "Invalid input (a cutoff at or above the Nyquist frequency, a sample rate below 8 kHz, a buffer that is not a whole number of frames, a control, Edge or fader position out of range, an unknown curve or interpolation, a ceiling above full scale, a look-ahead of less than one frame or above 0.1 s, a release time of 0 or less or above 10 s, a position or rate out of range, a tempo or rate of 0, a key-keeping rate outside 0.5 to 2 or a key-keeping sample rate above 384 kHz) is rejected with an error in every binding, never a panic; the key-keeping stage takes non-finite input samples as silence and clamps the others to ±1e9 before it stores them in 32-bit floats, so its output stays finite (one sample of 1e39, f64::MAX or −f64::MAX, and 0.2 s of noise at 1e30, at 48 kHz and rate 1.08, gave no non-finite output sample)."
+    tests: [vectors/errors.json, tests/properties.rs, tests/keylock.rs, src/lib.rs]
+  - id: mix:RAMP-GLIDE
     version: 1.0.0
     level: T
-    statement: "Invalid input (a cutoff at or above the Nyquist frequency, a sample rate below 8 kHz, a buffer that is not a whole number of frames, a control, Edge or fader position out of range, an unknown curve or interpolation, a ceiling above full scale, a look-ahead of less than one frame or above 0.1 s, a release time of 0 or less or above 10 s, a position or rate out of range, a tempo or rate of 0) is rejected with an error in every binding, never a panic."
-    tests: [vectors/errors.json, tests/properties.rs, src/lib.rs]
+    statement: "The exported Ramp glides in a straight line from its value to a new target over its length in frames and then sits exactly on the target (a ramp of 4 frames from 0 to 1 gives 0.25, 0.5, 0.75 and exactly 1); a new target mid-glide starts a new glide from where the value is; snap and reset end a glide at once; ramp_frames(sr) is round(0.005·sr), 240 at 48 kHz and 221 at 44.1 kHz."
+    tests: [src/ramp.rs]
+  - id: mix:PLAYER-OFFSET
+    version: 1.0.0
+    level: T
+    statement: "Player::render_offset reads a piece of a longer track whose first frame is frame `first` of the track: with one Playhead kept for the whole track and each block's frames copied into a piece, 3000 stereo frames rendered in blocks of 1 to 97 frames with random rate changes from −1.3 to 1.3 equal one render of the whole track bit for bit, with cubic and with linear interpolation."
+    tests: [src/speed.rs]
+  - id: mix:HANN-OLA
+    version: 1.0.0
+    level: P
+    statement: "For the periodic Hann window w(θ) = 1/2 − cos(θ)/2 at phase θ = 2πi/n: w(θ) + w(θ + π) = 1 and w(θ)² + w(θ + π/2)² + w(θ + π)² + w(θ + 3π/2)² = 3/2 for every θ: overlap-add with hop n/2 sums the windows to exactly 1, and analysis and synthesis with the same window at hop n/4 to exactly 3/2."
+    proof: proofs/MixingCore/Hann.lean#MixingCore.hann_ola
+    notes: "The key-keeping stage relies on these sums: its percussive overlap-add (hop n/2) adds frames without a division, and its split and phase vocoder (hop n/4) scale by 2/3. In 32-bit floats the code's windows sum to within 1e-6 of 1 and 3/2 (src/keylock/fft.rs)."
+  - id: mix:KEYLOCK-IDENTITY
+    version: 1.0.0
+    level: T
+    statement: "At rate 1 the key-keeping stage gives back its input: key_lock of stereo tones with noise and clicks at 8, 44.1, 48 and 96 kHz, with the onset handling on, differs from the input by at most 1e-6 (largest measured 1.4e-7); the golden vectors check mono and stereo cases at 8 to 44.1 kHz in every binding within 1e-6."
+    tests: [vectors/keylock.json, tests/keylock.rs]
+    depends_on: ["mix:HANN-OLA@1"]
+  - id: mix:KEYLOCK-PITCH
+    version: 1.0.0
+    level: T
+    statement: "The key-keeping stage keeps the pitch: tones of 110, 440, 1000 and 3000 Hz played at rates 0.5, 0.84, 0.92, 0.96, 1.04, 1.08, 1.16 and 2 keep their frequency within 0.1 cents (largest measured 0.0038 cents, from zero crossings over the middle half, at 16 kHz), and so do tones of 110, 440 and 3000 Hz whose channels are exactly opposite (R = −L, so that their sum is silent), which stay exactly opposite (largest measured 0.0038 cents); identical channels stay identical, and a phase difference of 0.7 rad between the channels is kept within 0.01 rad."
+    tests: [tests/keylock.rs]
+    notes: "Measured outside the tests at 44.1 kHz with a 440 Hz tone: with R = −L, R = L, R = −0.99 L, and R = −L with noise 54 dB down added to R, it stayed within 0.01 cents at rates from 0.5 to 2 (spectral peak over the middle half); with R = −L it stayed within 0.004 cents at sample rates from 8 to 384 kHz. The prototype of the DJ trials, which took each peak's phase from the channels' sum, was off by up to 13 cents within 16 % and by 49 cents at rate 2 for R = −L."
+  - id: mix:KEYLOCK-TIMING
+    version: 1.0.0
+    level: T
+    statement: "key_lock returns round(frames / rate) frames lined up with its input, and silence stays silence at any rate; after a reset the stage gives start_frames frames of silence (2048 at 44.1 and 48 kHz) and then plays input frame 0; its position after n frames at rate r equals position_after(0, [r], [n]) exactly; and a rate set between two calls applies from the first whole hop of the overlap-add after the end of the call plus rate_change_frames, where the position again equals position_after exactly."
+    tests: [vectors/keylock.json, tests/keylock.rs]
+    depends_on: ["mix:SPEED-POSITION@1"]
+  - id: mix:KEYLOCK-TRANSIENTS
+    version: 1.0.0
+    level: T
+    statement: "With the onset handling on, single-sample clicks over silence at 44.1 kHz played at rates 0.92, 0.96, 1.04 and 1.08 each come out with their peak within one frame of round(t / rate) and every other sample within 3 ms at least 15 dB below the peak (largest measured −16.4 dB); without it a click comes out doubled at some places (the second peak at −0.2 dB at the worst). Decaying noise bursts and a tone with a noise attack over silence at 44.1 kHz, played at rate 1.08, are each found as one onset within 64 frames after their first sample (measured 0 to 6 frames). A band-limited sawtooth bass (harmonics up to 5 kHz) at 41.2, 55, 61.7 or 82.4 Hz at 44.1 kHz, and one at 29 or 30 Hz at 48 kHz or at 29 Hz at 44.1 kHz, whose harmonics pulse once per period, gives no onset but its start in 3 s at rate 1.08; with 44 drum hits (closed and open hats, a snare, a rimshot) over it at 112 bpm, every hit is found once, from 64 frames before to 3 ms after it (measured −40 to +27 frames), and the only other onsets are the bass's own note starts (its first note and one of its three note changes)."
+    tests: [tests/keylock.rs]
+    notes: "Measured outside the tests (README, Keeping the key), against the method before this change and against Signalsmith Stretch: at 4 % and 8 % faster and slower on the beat loop and clicks of the DJ trials, and from 4 % to 16 % faster and slower on a second drum kit (kick, snare, tom, closed and open hat; single hits and patterns at 174, 88 and 128 bpm over a held chord). There, averaged over the drums, the attack's shape stayed at or above the method before at every rate (by 0.03 to 0.14) and its waveform above 2.5 kHz and its per-bin colour were clearly closer to the original (0.98 against 0.69 to 0.74; 2.35 to 2.66 dB against 4.6 to 5.2 dB); single drums at single rates measured below in 13 of 456 cells (12 in shape, by at most 0.12; one in waveform, by 0.009). Where it falls short, measured on the reviews' own kits: multi-burst claps keep a shape below the method before at 4 % and 8 % (0.53 to 0.85 against 0.58 to 0.89); cowbells reach 0.64 to 0.92 against Signalsmith's 0.96 to 0.98; a woodblock's peak comes about 2.3 ms late at 8 % (before 0.3 to 0.7 ms); a second hit within about 300 ms of another swings with the gap (a kick 163 ms after a kick at 8 % faster: 0.27 against 0.69); a triangle's shape falls to 0.88 to 0.90 at 8 % and 16 % (before 0.92 to 0.94, Signalsmith 0.98 to 0.99) and 808 toms 62.5 ms apart to 0.71 to 0.77 (before 0.78 to 0.82); a band-level colour (third-octave bands from 1 to 16 kHz) gets worse than before in 53 of 60 cells (ten single drums at six rates from 4 % to 16 %), for every drum at 8 % faster (closed hat 1.15 to 2.03 dB). With the onset lock switched off the woodblock and the band-level colour came back to the method before, and with the phase reset switched off nothing changed, so the lock causes these. Low thumps with nothing above 1 kHz (the mixed Genesis excerpt's heartbeats) get no onset handling. Over a 20-harmonic sawtooth bass at 49 to 65 Hz, 58 of 72 hits had an onset within 3 ms after them (21 before the hold against the bass, as a review measured). Attacks were not measured beyond 16 %. Whether it sounds better is decided by ear, not by this claim."
+  - id: mix:KEYLOCK-LOOKAHEAD
+    version: 1.0.0
+    level: T
+    statement: "At a steady rate, after every call the stage has read from its source at most lookahead_frames beyond the input position it plays (key_lock_timing): at 16 kHz with random blocks of 1 to 300 frames at rates 0.5, 0.92, 1, 1.08 and 2, the most it read ahead was 4224, 5332, 5360, 5677 and 7282 frames against bounds of 5506, 6474, 6658, 6843 and 8963. While the rate changes it never reads beyond the bound at KEYLOCK_MAX_RATE: at 16 kHz, after a fall from 2 to 0.5 it was up to 1934 frames beyond the new rate's bound, and within it again 2260 output frames after the change; after 0.5 to 2, 1.16 to 0.84 and 0.84 to 1.16 it stayed within the new rate's bound."
+    tests: [tests/keylock.rs]
+  - id: mix:KEYLOCK-REALTIME
+    version: 1.0.0
+    level: T
+    statement: "The key-keeping stage's render and set_rate calls allocate no memory, and its output does not depend on how the stream is cut into blocks: two stages over 60 000 stereo frames at 16 kHz with the onset handling at work and 25 rate changes from 0.5 to 2 at fixed frames, one in blocks of 128 frames and one in random blocks of 1 to 2048, made 0 allocations and gave the same output bit for bit; the regression vectors pin its output at rates 0.5 to 2 so that every binding gives the same numbers within 1e-6."
+    tests: [tests/keylock_realtime.rs, vectors/keylock-regression.json]
+    notes: "Outside the vectors the builds are not equal, and how far apart they are depends on the material: over the first 2 s at 48 kHz and rate 1.08 the WebAssembly build differed from the native build by up to 5.3e-4 on the beat loop (62 dB below its peak), 2.0e-2 on a house pattern over a pad (38 dB below its peak, RMS of the difference 1.4e-3), 2.0e-2 on a break pattern over a sawtooth bass (36 dB below, RMS 1.0e-3) and 2.9e-7 on white noise (measured on 10 Dec 2026), because rustfft computes with AVX or SSE natively and without them in WebAssembly, and the split's binary mask can then choose differently. Turning rustfft's SIMD features off for this crate would change nothing: signal-core turns them on, through audio-safety-math, in every native build that includes this crate. A native render and a browser render can be compared only within a margin that allows for this, or each against its own stored answer. During the start delay after a reset each call does an even share of the start-up work (2 units per 128 frames up to rate 1.5 at 44.1 and 48 kHz), counted exactly in src/keylock/mod.rs."

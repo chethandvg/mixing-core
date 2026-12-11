@@ -5,7 +5,7 @@
 
 use crate::ramp::Ramp;
 use crate::{
-    Result, channel_count, frames, ramp_frames, same_length, sample_rate, unknown_name, within,
+    Result, channel_count, frames, ramp_len, same_length, sample_rate, unknown_name, within,
 };
 use std::f64::consts::FRAC_PI_2;
 
@@ -69,7 +69,7 @@ impl Crossfader {
     /// A crossfader at sample rate `sr` for `channels` channels, in the middle,
     /// with the smooth curve.
     pub fn new(sr: u32, channels: usize) -> Result<Self> {
-        let len = ramp_frames(sample_rate(sr)?);
+        let len = ramp_len(sample_rate(sr)?);
         let [a, b] = gains(0.5, Curve::Smooth);
         Ok(Self {
             channels: channel_count(channels)?,

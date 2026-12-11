@@ -61,7 +61,10 @@ mod mixing_core {
         m.add("RELEASE_SECONDS", imp::RELEASE_SECONDS)?;
         m.add("MAX_RELEASE_SECONDS", imp::MAX_RELEASE_SECONDS)?;
         m.add("MIN_BAND_GAIN", imp::MIN_BAND_GAIN)?;
-        m.add("MAX_POSITION", imp::MAX_POSITION)
+        m.add("MAX_POSITION", imp::MAX_POSITION)?;
+        m.add("KEYLOCK_MIN_RATE", imp::KEYLOCK_MIN_RATE)?;
+        m.add("KEYLOCK_MAX_RATE", imp::KEYLOCK_MAX_RATE)?;
+        m.add("KEYLOCK_MAX_SR", imp::KEYLOCK_MAX_SR)
     }
 
     /// Low-pass section coefficients [b0, b1, b2, a1, a2] (bilinear transform, prewarped).
@@ -193,6 +196,26 @@ mod mixing_core {
     #[pyfunction]
     fn position_after(start: f64, rates: Samples<'_>, frames: Vec<u64>) -> PyResult<(i64, f64)> {
         ok(imp::position_after(start, &slice(&rates), &frames))
+    }
+
+    /// x played at rate (0.5 to 2) with its pitch kept, through the real-time key-keeping
+    /// stage in blocks of 128 frames, lined up with x: round(frames / rate) frames.
+    #[pyfunction]
+    fn key_lock<'py>(
+        py: Python<'py>,
+        x: Samples<'py>,
+        channels: usize,
+        sr: u32,
+        rate: f64,
+    ) -> PyResult<Array<'py>> {
+        array(py, imp::key_lock(&slice(&x), channels, sr, rate))
+    }
+
+    /// The key-keeping stage's (start_frames, lookahead_frames, rate_change_frames) at sr and rate.
+    #[pyfunction]
+    fn key_lock_timing(sr: u32, rate: f64) -> PyResult<(usize, usize, usize)> {
+        let t = ok(imp::key_lock_timing(sr, rate))?;
+        Ok((t.start_frames, t.lookahead_frames, t.rate_change_frames))
     }
 
     /// The pitch change of playing at rate, in cents: 1200 log2 |rate|.

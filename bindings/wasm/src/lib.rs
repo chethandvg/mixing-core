@@ -176,6 +176,30 @@ pub fn position_after(start: f64, rates: &[f64], frames: &[f64]) -> Result<Vec<f
     Ok(vec![w as f64, f])
 }
 
+/// `x` played at `rate` (0.5 to 2) with its pitch kept, through the real-time
+/// key-keeping stage in blocks of 128 frames, lined up with `x`:
+/// `round(frames / rate)` frames.
+#[wasm_bindgen]
+pub fn key_lock(x: &[f64], channels: f64, sr: f64, rate: f64) -> Result<Vec<f64>, JsError> {
+    Ok(imp::key_lock(
+        x,
+        whole("channels", channels)?,
+        whole("sr", sr)?,
+        rate,
+    )?)
+}
+
+/// The key-keeping stage's `[start_frames, lookahead_frames, rate_change_frames]` at `sr` and `rate`.
+#[wasm_bindgen]
+pub fn key_lock_timing(sr: f64, rate: f64) -> Result<Vec<f64>, JsError> {
+    let t = imp::key_lock_timing(whole("sr", sr)?, rate)?;
+    Ok(vec![
+        t.start_frames as f64,
+        t.lookahead_frames as f64,
+        t.rate_change_frames as f64,
+    ])
+}
+
 /// The pitch change of playing at `rate`, in cents: `1200·log₂|rate|`.
 #[wasm_bindgen]
 pub fn rate_to_cents(rate: f64) -> Result<f64, JsError> {

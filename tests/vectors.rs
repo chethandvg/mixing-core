@@ -86,6 +86,15 @@ fn call(name: &str, a: &[Value]) -> Option<Res> {
             )?))
         }),
         "position_after" => run(&|| Ok(json!(mc::position_after(x(0), &v(1), &wholes(a, 2))?))),
+        "key_lock" => run(&|| Ok(json!(mc::key_lock(&v(0), int(a, 1)?, int(a, 2)?, x(3))?))),
+        "key_lock_timing" => run(&|| {
+            let t = mc::key_lock_timing(int(a, 0)?, x(1))?;
+            Ok(json!([
+                t.start_frames,
+                t.lookahead_frames,
+                t.rate_change_frames
+            ]))
+        }),
         "rate_to_cents" => run(&|| Ok(json!(mc::rate_to_cents(x(0))?))),
         "rate_for_bpm" => run(&|| Ok(json!(mc::rate_for_bpm(x(0), x(1))?))),
         _ => None,
