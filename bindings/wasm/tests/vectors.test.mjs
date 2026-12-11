@@ -38,3 +38,17 @@ test("the key-keeping stage gives back the input at rate 1 and keeps the length"
   assert.throws(() => impl.key_lock(x, 2, 8000, 2.5), /KEYLOCK_MAX_RATE/);
   assert.throws(() => impl.key_lock(x, 1.5, 8000, 1), /channels must be a whole number/);
 });
+
+test("the effects keep time and pass the input at rest", () => {
+  const x = new Float64Array(3 * 6000 + 1);
+  x[0] = 1;
+  const y = impl.echo(x, 1, 48000, 120, 0.25, 1);
+  assert.ok(y instanceof Float64Array);
+  assert.deepEqual([...y.keys()].filter((i) => y[i] !== 0), [0, 6000, 12000, 18000]);
+  assert.equal(impl.echo_delay(0.75, 128, 48000), 16875);
+  assert.equal(impl.echo_repeats(0.6, -90), 21);
+  const z = Float64Array.from({ length: 1600 }, (_, i) => Math.sin(i * 0.3) * 0.5);
+  for (const effect of ["echo", "reverb", "flanger"]) assert.deepEqual(impl.fx_unit(z, 2, 8000, effect, 120, 0.5, 0), z);
+  assert.throws(() => impl.fx_unit(z, 2, 8000, "chorus", 120, 0.5, 0.5), /effect/);
+  assert.throws(() => impl.echo(z, 2.5, 8000, 120, 0.5, 0.5), /channels must be a whole number/);
+});

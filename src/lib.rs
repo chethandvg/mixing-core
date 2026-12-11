@@ -27,6 +27,11 @@
 //! * **Keeping the key** ([`KeyLock`], [`key_lock`]): a held track from half to
 //!   double speed with its pitch kept, in real time, with onset handling for
 //!   sharp beats; [`key_lock_timing`] gives its delays.
+//! * **Effects** ([`FxUnit`], [`Echo`], [`Reverb`], [`Flanger`]): echo,
+//!   reverb and flanger with their times in beats of the desk's tempo; the
+//!   echo's delay is the beat fraction in whole frames ([`echo_delay`]), every
+//!   feedback is below 1, and an effect that is out and at rest passes the
+//!   sound bit for bit.
 //! * **Control glide** ([`Ramp`], [`ramp_frames`]): the straight glide over
 //!   [`RAMP_SECONDS`] that every processor uses, for an engine's own controls.
 //!
@@ -66,6 +71,7 @@ use std::fmt;
 mod biquad;
 mod crossfade;
 mod filter;
+mod fx;
 mod keylock;
 mod limiter;
 mod ramp;
@@ -79,6 +85,13 @@ pub use crossfade::{Crossfader, Curve, SHARP_CUT_WIDTH, crossfade_gains};
 pub use filter::{
     DjFilter, EDGE_MAX_Q, FILTER_BLEND, FILTER_HIGH_HZ, FILTER_LOW_HZ, FILTER_MAX_FRACTION,
     dj_filter, filter_cutoff, filter_mix, filter_q,
+};
+pub use fx::{
+    ECHO_FEEDBACK, Echo, Effect, FLANGER_FEEDBACK, FLANGER_MAX_SECONDS, FLANGER_MIN_SECONDS,
+    FLANGER_SWEEP_PER_BEAT, FX_MAX_BEATS, FX_MAX_BPM, FX_MAX_SR, FX_MIN_BEATS, FX_MIN_BPM,
+    FX_TIMES, Flanger, FxUnit, MAX_FEEDBACK, REVERB_DAMP_HZ, REVERB_MAX_SECONDS,
+    REVERB_MIN_SECONDS, REVERB_TAIL_PER_BEAT, Reverb, beat_frames, echo, echo_delay, echo_repeats,
+    exp2, flanger, fx_unit, reverb,
 };
 pub use keylock::{
     KEYLOCK_MAX_RATE, KEYLOCK_MAX_SR, KEYLOCK_MIN_RATE, KeyLock, KeyLockTiming, key_lock,
@@ -210,6 +223,13 @@ fn finite_non_negative(name: &'static str, x: f64) -> Result<f64> {
         "a finite number of at least 0",
     )
     .map(|()| x)
+}
+
+/// A sample rate of at least MIN_SR and at most `max` (whose name and value `requirement` gives), as an `f64`:
+/// the processors whose memory grows with the rate cap it (key keeping, the effects).
+fn sample_rate_upto(sr: u32, max: u32, requirement: &'static str) -> Result<f64> {
+    require(sr <= max, "sr", sr as f64, requirement)?;
+    sample_rate(sr)
 }
 
 /// A sample rate the processors accept, as an `f64`.

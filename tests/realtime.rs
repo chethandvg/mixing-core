@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Chethan Dandebala Venkatarama
 
-//! mix:REALTIME: the process calls never allocate, and the output does not
+//! mix:REALTIME: the process calls (the effects unit's too) never allocate, and the output does not
 //! depend on how the stream is cut into blocks. One test in this file, because
 //! the allocation counter replaces the allocator of the whole test binary.
 
@@ -15,6 +15,7 @@ struct Desk {
     filter: DjFilter,
     fader: Crossfader,
     limiter: Limiter,
+    fx: FxUnit,
     player: Player,
     track: Vec<i16>,
     bands: [Vec<f64>; 3],
@@ -31,6 +32,7 @@ impl Desk {
             filter: DjFilter::new(48_000, 2).unwrap(),
             fader: Crossfader::new(48_000, 2).unwrap(),
             limiter: Limiter::new(48_000, 2, -0.3, LOOKAHEAD_SECONDS, RELEASE_SECONDS).unwrap(),
+            fx: FxUnit::new(48_000, 2).unwrap(),
             player,
             track: (0..96_000)
                 .map(|i| ((i * 7919) % 65_536 - 32_768) as i16)
@@ -61,6 +63,14 @@ impl Desk {
                 self.fader
                     .set_curve(if v > 0.0 { Curve::Sharp } else { Curve::Smooth });
                 self.player.head.set_rate(1.0 + v * 0.08).unwrap();
+                let fx = &mut self.fx;
+                fx.set_effect(Effect::ALL[((v + 1.0) * 1.5) as usize % 3])
+                    .unwrap();
+                fx.set_beats(FX_TIMES[((v + 1.0) * 2.5) as usize % 5])
+                    .unwrap();
+                fx.set_bpm(120.0 + 40.0 * v).unwrap();
+                fx.set_amount(v.abs()).unwrap();
+                fx.set_engaged(v > -0.6).unwrap();
             }
             let part = &mut buf[2 * at..2 * next];
             let n = part.len();
@@ -75,6 +85,7 @@ impl Desk {
             self.filter.process(part).unwrap();
             l[..n].copy_from_slice(part);
             self.fader.process(&l[..n], &self.other[..n], part).unwrap();
+            self.fx.process(part).unwrap();
             self.limiter.process(part).unwrap();
             at = next;
         }

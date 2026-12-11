@@ -107,9 +107,9 @@ claims:
     statement: "rate_to_cents (pitch-math's cents of 1 to |rate|) matches 1200·log₂|rate| in 50-digit arithmetic within 1e-15 relative or 1e-12 absolute: 8 % faster is +133.24 cents and 8 % slower −144.35 cents; the cents of a product of rates are the sum of their cents within 1e-9; and rate_for_bpm (rhythm-units' speedup_for of the two tempos in hertz) is within 1e-15 relative of target/track."
     tests: [vectors/speed.json, tests/properties.rs]
   - id: mix:REALTIME
-    version: 1.0.0
+    version: 1.1.0
     level: T
-    statement: "The process and render calls of every processor allocate no memory: an allocation counter saw 0 allocations over 30 000 stereo frames at 48 kHz through a player, split, EQ, filter, crossfader and limiter with 60 control changes; and the output does not depend on the block size: blocks of 128 frames and random blocks of 1 to 2048 frames gave the same output bit for bit."
+    statement: "The process and render calls of every processor allocate no memory: an allocation counter saw 0 allocations over 30 000 stereo frames at 48 kHz through a player, split, EQ, filter, crossfader, effects unit and limiter with 60 control changes (the effects unit's effect, time, tempo, amount and On among them); and the output does not depend on the block size: blocks of 128 frames and random blocks of 1 to 2048 frames gave the same output bit for bit."
     tests: [tests/realtime.rs]
   - id: mix:NO-SUBNORMALS
     version: 1.0.0
@@ -118,10 +118,10 @@ claims:
     tests: [src/biquad.rs]
     notes: "The bound behind the flush (poles at least √2 − 1 from 0, Q ≥ 1/√2) holds for the sections of the split, the EQ and the DJ filter (checked in src/biquad.rs); Biquad::tick used on its own does not flush."
   - id: mix:INPUT-VALIDATION
-    version: 1.1.0
+    version: 1.2.0
     level: T
-    statement: "Invalid input (a cutoff at or above the Nyquist frequency, a sample rate below 8 kHz, a buffer that is not a whole number of frames, a control, Edge or fader position out of range, an unknown curve or interpolation, a ceiling above full scale, a look-ahead of less than one frame or above 0.1 s, a release time of 0 or less or above 10 s, a position or rate out of range, a tempo or rate of 0, a key-keeping rate outside 0.5 to 2 or a key-keeping sample rate above 384 kHz) is rejected with an error in every binding, never a panic; the key-keeping stage takes non-finite input samples as silence and clamps the others to ±1e9 before it stores them in 32-bit floats, so its output stays finite (one sample of 1e39, f64::MAX or −f64::MAX, and 0.2 s of noise at 1e30, at 48 kHz and rate 1.08, gave no non-finite output sample)."
-    tests: [vectors/errors.json, tests/properties.rs, tests/keylock.rs, src/lib.rs]
+    statement: "Invalid input (a cutoff at or above the Nyquist frequency, a sample rate below 8 kHz, a buffer that is not a whole number of frames, a control, Edge or fader position out of range, an unknown curve or interpolation, a ceiling above full scale, a look-ahead of less than one frame or above 0.1 s, a release time of 0 or less or above 10 s, a position or rate out of range, a tempo or rate of 0, a key-keeping rate outside 0.5 to 2, a key-keeping sample rate above 384 kHz, a sample rate above 384 kHz for the effects unit, the reverb or the flanger, an effect's time outside 1/16 to 2 beats, a tempo outside 40 to 300 BPM, an amount outside 0 to 1, more than two channels for an effect, an unknown effect, or a feedback of 1 or more) is rejected with an error in every binding, never a panic; the key-keeping stage takes non-finite input samples as silence and clamps the others to ±1e9 before it stores them in 32-bit floats, so its output stays finite (one sample of 1e39, f64::MAX or −f64::MAX, and 0.2 s of noise at 1e30, at 48 kHz and rate 1.08, gave no non-finite output sample)."
+    tests: [vectors/errors.json, tests/properties.rs, tests/keylock.rs, tests/fx.rs, src/lib.rs, src/fx.rs]
   - id: mix:RAMP-GLIDE
     version: 1.0.0
     level: T
@@ -173,3 +173,73 @@ claims:
     statement: "The key-keeping stage's render and set_rate calls allocate no memory, and its output does not depend on how the stream is cut into blocks: two stages over 60 000 stereo frames at 16 kHz with the onset handling at work and 25 rate changes from 0.5 to 2 at fixed frames, one in blocks of 128 frames and one in random blocks of 1 to 2048, made 0 allocations and gave the same output bit for bit; the regression vectors pin its output at rates 0.5 to 2 so that every binding gives the same numbers within 1e-6."
     tests: [tests/keylock_realtime.rs, vectors/keylock-regression.json]
     notes: "Outside the vectors the builds are not equal, and how far apart they are depends on the material: over the first 2 s at 48 kHz and rate 1.08 the WebAssembly build differed from the native build by up to 5.3e-4 on the beat loop (62 dB below its peak), 2.0e-2 on a house pattern over a pad (38 dB below its peak, RMS of the difference 1.4e-3), 2.0e-2 on a break pattern over a sawtooth bass (36 dB below, RMS 1.0e-3) and 2.9e-7 on white noise (measured on 10 Dec 2026), because rustfft computes with AVX or SSE natively and without them in WebAssembly, and the split's binary mask can then choose differently. Turning rustfft's SIMD features off for this crate would change nothing: signal-core turns them on, through audio-safety-math, in every native build that includes this crate. A native render and a browser render can be compared only within a margin that allows for this, or each against its own stored answer. During the start delay after a reset each call does an even share of the start-up work (2 units per 128 frames up to rate 1.5 at 44.1 and 48 kHz), counted exactly in src/keylock/mod.rs."
+  - id: mix:FEEDBACK-BOUNDED
+    version: 1.0.0
+    level: P
+    statement: "For any input x with |x(n)| ≤ M, any feedback gain |g| < 1, and any feedback read fb that stays within B = M/(1 − |g|) whenever every earlier output does, the loop y(n) = x(n) + g·fb(n) keeps every output within B."
+    proof: proofs/MixingCore/Feedback.lean#MixingCore.feedback_bound
+    notes: "The echo's read (one earlier output) and the flanger's read (a blend of two earlier outputs, mix:INTERP-BOUNDED) meet the hypothesis; the effects unit's feedbacks are at most ECHO_FEEDBACK (0.6) and FLANGER_FEEDBACK (0.7), and Echo and Flanger accept at most MAX_FEEDBACK (0.95). Exact real arithmetic: the code's flush to 0 of values below 1e-30 only makes values smaller, and its rounding is covered by mix:FX-STABLE."
+  - id: mix:INTERP-BOUNDED
+    version: 1.0.0
+    level: P
+    statement: "A straight-line blend a + t·(b − a) with 0 ≤ t ≤ 1 of two values within a bound B is within B."
+    proof: proofs/MixingCore/Feedback.lean#MixingCore.interp_bound
+    notes: "The flanger reads its delayed copy between two frames so (weights never negative), so its read stays within the bound of mix:FEEDBACK-BOUNDED whenever the line's earlier outputs do."
+  - id: mix:ECHO-DECAY
+    version: 1.0.0
+    level: P
+    statement: "For the echo y(n) = x(n) + g·y(n − D) with delay D ≥ 1 (nothing read before frame D), |g| < 1 and |x(n)| ≤ M, once the input is silent from frame N on, every output from frame N + k·D on is at most |g|^k·M/(1 − |g|): each repeat's bound is |g| times the one before, so the echo dies away."
+    proof: proofs/MixingCore/Feedback.lean#MixingCore.echo_decay
+    depends_on: ["mix:FEEDBACK-BOUNDED@1"]
+    notes: "MixingCore.echo_bound gives the bound of every output first. The Rust Echo is this recurrence with the input times its send; what it adds to the sound is the repeats times its level (at most 1)."
+  - id: mix:REVERB-HOUSEHOLDER
+    version: 1.0.0
+    level: P
+    statement: "Mixing N > 0 real values v by the Householder reflection I − (2/N)·11ᵀ keeps the sum of their squares exactly: ∑ᵢ (vᵢ − (2/N)·∑ⱼ vⱼ)² = ∑ᵢ vᵢ²."
+    proof: proofs/MixingCore/Feedback.lean#MixingCore.householder_energy
+    notes: "The reverb mixes its eight lines so (N = 8, the code's h = 0.25·∑ c), so its loop adds no energy of its own; every line's gain is below 1 and its damping low-pass passes at most what enters it, so the tail dies away. That last step (the loop as a whole) is tested, not proved: mix:FX-STABLE."
+  - id: mix:ECHO-TIME
+    version: 1.0.0
+    level: T
+    statement: "The echo's delay is the beat fraction at the desk's tempo in frames, beats·60·sr/bpm, rounded to the nearest frame: at 48 kHz and 100, 120 and 128 BPM, where every time of the unit (1/4, 1/2, 3/4, 1 and 2 beats) is a whole number of frames, an impulse comes back exactly that many frames later and again at twice and three times it, with nothing in between; at 44.1 kHz and 120 BPM, 48 kHz and 124 and 174.3 BPM, and 96 kHz and 87.5 BPM it comes back on the nearest frame (within half a frame); after the tempo changes from 120 to 128 BPM, a half beat is 11 250 frames, not 12 000. beat_frames matches exact fractions, echo_delay their nearest whole frame, and the echo matches its recurrence written out sample by sample within 1e-12, in every binding."
+    tests: [vectors/fx.json, tests/fx.rs, src/fx.rs]
+  - id: mix:ECHO-DECAY-CODE
+    version: 1.0.0
+    level: T
+    statement: "In the floating-point code the echo's repeats fall as mix:ECHO-DECAY says: at full amount (feedback ECHO_FEEDBACK, 0.6) with a burst of noise shorter than the delay, repeat k has 0.6^(k−1) of the first repeat's peak within 1e-9 dB, and from repeat 22 on (after 21 more repeats; echo_repeats(0.6, −90) = 21) every sample is more than 90 dB below the first repeat's peak (measured: −93.18 dB). That is 10.5 s after the first repeat at 1 beat of 120 BPM, and 63 s at the longest time, 2 beats of 40 BPM (computed). echo_repeats matches the smallest k with g^k ≤ 10^(dB/20) in 50-digit arithmetic."
+    depends_on: ["mix:ECHO-DECAY@1"]
+    tests: [vectors/fx.json, tests/fx.rs, src/fx.rs]
+  - id: mix:FX-NO-CLICK
+    version: 1.0.0
+    level: T
+    statement: "Bringing an effect in or out, switching between echo, reverb and flanger, changing the time, the tempo or the amount, and switching the unit's power off and on make no click: for a 440 Hz tone at level 0.5 through the effects unit at 48 kHz, around 17 such changes and where the echo's first repeat after them lands, the largest jump between neighbouring samples from 64 frames before to 64 frames after the glides stays within the sound's own largest step plus what a straight 5 ms crossfade can add (web-audio-kit's no-click measure; largest measured 0.943 of that bound); the same measure flags an echo whose send jumps to 1 at once (5.1 times the bound)."
+    tests: [tests/fx.rs]
+    notes: "A send that glides over 5 ms brings the sound into an effect's memory, so its repeats and tail fade in too; a new echo time crossfades from the old delay to the new one over 5 ms; the reverb's gains glide; the flanger's sweep goes on from where it is at a new speed."
+  - id: mix:FX-STABLE
+    version: 1.0.0
+    level: T
+    statement: "The effects stay bounded at their extreme settings: an Echo at feedback 0.95 with delays of 1, 7, 4800 and 60 000 frames and a Flanger at feedback 0.95 and mix 0.5 sweeping every 2400 or every 576 000 frames, fed 2 s of noise at full scale, never gave a sample above 20 (the bound of mix:FEEDBACK-BOUNDED) or 10.5 (the flanger's mix of it); a Reverb with a 60 s tail fed 20 s of full-scale noise peaked at 1.42; the effects unit with each effect at full amount at the four corners of its range (1/16 and 2 beats at 40 and 300 BPM), fed 1 s of full-scale noise, stayed finite and below 10 (a steady tone at one of the reverb's own ringing pitches builds up higher over a long tail: not covered by this bound); a reverb's tail of broadband noise falls 68.7 dB over its time of 0.5 s and 68.5 dB over 2 s (the low band by 60 dB through the gains, the high band sooner through the damping)."
+    depends_on: ["mix:FEEDBACK-BOUNDED@1", "mix:INTERP-BOUNDED@1", "mix:REVERB-HOUSEHOLDER@1"]
+    tests: [tests/fx.rs]
+  - id: mix:REVERB-LEVEL
+    version: 1.0.0
+    level: T
+    statement: "In the low and mid bands of the three-band split, the reverb's response to an impulse has about the energy of the impulse at every time setting: within 2 dB at tails of 0.05, 0.5, 2 and 12 s at 48 kHz, on both sides (largest measured difference −1.63 dB, the mid band at 12 s); the high band falls by 9.35 dB at 12 s, through the damping (a long tail is darker, as in a room)."
+    tests: [tests/fx.rs]
+  - id: mix:REVERB-TIME-CHANGE
+    version: 1.0.0
+    level: T
+    statement: "A new reverb time, or a new tempo, changes how fast the tail already in the reverb falls, not its level: with the reverb at full amount at 48 kHz, fed noise (or with the noise stopped at the change), the tail from 5 to 25 ms after a change from 2 to 1/4 beat, 1/4 to 2 beats and 1 to 1/2 beat at 120 BPM, 2 to 1/16 beat at 40 BPM, and 40 to 300 and 300 to 40 BPM at 2 beats, was within 1 dB of the same run without the change (measured: within 0.001 dB in all seven cases)."
+    tests: [tests/fx.rs]
+    notes: "The level correction that keeps the tail's energy even across times (mix:REVERB-LEVEL) scales what enters the reverb. Applied to what left it, as first built, a change rescaled the tail already ringing within the 5 ms glide: the same cases measured +6.9, +6.9, −6.9, +2.4, +12.0, +8.0 and −8.0 dB."
+  - id: mix:FX-REST
+    version: 1.0.0
+    level: T
+    statement: "An effect that is out comes to rest at exactly 0, with no subnormal number on the way, and the unit then gives its input bit for bit: after 1 s of noise at full amount and then silence, the echo (1 beat at 120 BPM) was at rest 70.5 s after it was taken out, the reverb (a 1 s tail) 9.8 s and the flanger 0.6 s (measured in steps of 0.1 s), no output sample was subnormal, and fresh noise then came out bit for bit; a new unit, and every effect at amount 0, gives its input bit for bit (a negative zero stays a negative zero); silence gives silence. An amount below 1e-30 (FLUSH_BELOW) is taken as 0, so a tiny amount cannot make the effects send out subnormal numbers."
+    tests: [vectors/fx.json, tests/fx.rs, src/fx.rs]
+  - id: mix:FX-EXP2
+    version: 1.0.0
+    level: T
+    statement: "exp2, the only function the effects use besides + − × /, floor and sqrt, is within 1e-15 relative of the maths library's 2^x at 80 000 points from −1014.8 to 1014.8 and at 1023.5, 1023.7 and 1023.999999 (finite there), exact at every whole number from −1021 to 1023, 0 below −1022 and for NaN, and infinite from 1024 up; built from those operations alone, it gives the same bits in a native and a WebAssembly build, so the effects do too. The regression vectors pin the reverb's and the flanger's output on noise (three cases each, 8 and 16 kHz, 1/16 to 2 beats at 60 to 300 BPM), so that the Rust crate, the Python bindings and the WebAssembly bindings give the same numbers within 1e-12."
+    tests: [src/fx.rs, vectors/fx-regression.json]
+    notes: "The native and WebAssembly builds of the effects are compared in web-audio-kit's browser runs (its fx script, rendered in the engine on both sides)."

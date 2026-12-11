@@ -40,6 +40,19 @@
   {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock", "args": [[0.1, -0.2, 0.3, -0.4], 2, 400000, 1.0], "error": true, "note": "a sample rate above KEYLOCK_MAX_SR"},
   {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock", "args": [[0.1, -0.2, 0.3], 2, 8000, 1.0], "error": true, "note": "not a whole number of frames"},
   {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock", "args": [[0.1, -0.2, 0.3, -0.4], 0, 8000, 1.0], "error": true, "note": "no channels"},
-  {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock_timing", "args": [48000, 0.3], "error": true, "note": "a rate below KEYLOCK_MIN_RATE"}
+  {"claim": "mix:INPUT-VALIDATION", "fn": "key_lock_timing", "args": [48000, 0.3], "error": true, "note": "a rate below KEYLOCK_MIN_RATE"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "echo", "args": [[0.1, -0.2, 0.3, -0.4], 2, 48000, 120.0, 3.0, 0.5], "error": true, "note": "a time above FX_MAX_BEATS"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "echo", "args": [[0.1, -0.2, 0.3, -0.4], 2, 48000, 120.0, 0.01, 0.5], "error": true, "note": "a time below FX_MIN_BEATS"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "reverb", "args": [[0.1, -0.2, 0.3, -0.4], 2, 48000, 20.0, 1.0, 0.5], "error": true, "note": "a tempo below FX_MIN_BPM"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "flanger", "args": [[0.1, -0.2, 0.3, -0.4], 2, 48000, 400.0, 1.0, 0.5], "error": true, "note": "a tempo above FX_MAX_BPM"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "echo", "args": [[0.1, -0.2, 0.3, -0.4], 2, 48000, 120.0, 1.0, 1.5], "error": true, "note": "an amount above 1"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "echo", "args": [[0.1, -0.2, 0.3, -0.4], 4, 48000, 120.0, 1.0, 0.5], "error": true, "note": "four channels (the effects take one or two)"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "echo", "args": [[0.1, -0.2, 0.3], 2, 48000, 120.0, 1.0, 0.5], "error": true, "note": "not a whole number of frames"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "fx_unit", "args": [[0.1, -0.2, 0.3, -0.4], 2, 48000, "chorus", 120.0, 1.0, 0.5], "error": true, "note": "an unknown effect"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "fx_unit", "args": [[0.1, -0.2, 0.3, -0.4], 2, 400000, "echo", 120.0, 1.0, 0.5], "error": true, "note": "a sample rate above FX_MAX_SR"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "beat_frames", "args": [1.0, 0.0, 48000], "error": true, "note": "a tempo of 0"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "echo_delay", "args": [0.5, 120.0, 4000], "error": true, "note": "a sample rate below MIN_SR"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "echo_repeats", "args": [1.0, -90.0], "error": true, "note": "a feedback of 1"},
+  {"claim": "mix:INPUT-VALIDATION", "fn": "echo_repeats", "args": [0.5, 0.0], "error": true, "note": "0 dB"}
  ]
 }

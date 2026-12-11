@@ -64,7 +64,17 @@ mod mixing_core {
         m.add("MAX_POSITION", imp::MAX_POSITION)?;
         m.add("KEYLOCK_MIN_RATE", imp::KEYLOCK_MIN_RATE)?;
         m.add("KEYLOCK_MAX_RATE", imp::KEYLOCK_MAX_RATE)?;
-        m.add("KEYLOCK_MAX_SR", imp::KEYLOCK_MAX_SR)
+        m.add("KEYLOCK_MAX_SR", imp::KEYLOCK_MAX_SR)?;
+        m.add("FX_MIN_BPM", imp::FX_MIN_BPM)?;
+        m.add("FX_MAX_BPM", imp::FX_MAX_BPM)?;
+        m.add("FX_MIN_BEATS", imp::FX_MIN_BEATS)?;
+        m.add("FX_MAX_BEATS", imp::FX_MAX_BEATS)?;
+        m.add("FX_TIMES", imp::FX_TIMES.to_vec())?;
+        m.add("MAX_FEEDBACK", imp::MAX_FEEDBACK)?;
+        m.add("ECHO_FEEDBACK", imp::ECHO_FEEDBACK)?;
+        m.add("FLANGER_FEEDBACK", imp::FLANGER_FEEDBACK)?;
+        m.add("REVERB_TAIL_PER_BEAT", imp::REVERB_TAIL_PER_BEAT)?;
+        m.add("FLANGER_SWEEP_PER_BEAT", imp::FLANGER_SWEEP_PER_BEAT)
     }
 
     /// Low-pass section coefficients [b0, b1, b2, a1, a2] (bilinear transform, prewarped).
@@ -228,5 +238,91 @@ mod mixing_core {
     #[pyfunction]
     fn rate_for_bpm(track_bpm: f64, target_bpm: f64) -> PyResult<f64> {
         ok(imp::rate_for_bpm(track_bpm, target_bpm))
+    }
+
+    /// A beat fraction at a tempo, in frames: beats * 60 * sr / bpm.
+    #[pyfunction]
+    fn beat_frames(beats: f64, bpm: f64, sr: u32) -> PyResult<f64> {
+        ok(imp::beat_frames(beats, bpm, sr))
+    }
+
+    /// The echo's delay: beat_frames rounded to the nearest whole frame.
+    #[pyfunction]
+    fn echo_delay(beats: f64, bpm: f64, sr: u32) -> PyResult<usize> {
+        ok(imp::echo_delay(beats, bpm, sr))
+    }
+
+    /// How many repeats an echo with this feedback needs before a repeat is db (negative) below the first.
+    #[pyfunction]
+    fn echo_repeats(feedback: f64, db: f64) -> PyResult<u32> {
+        ok(imp::echo_repeats(feedback, db))
+    }
+
+    /// x (1 or 2 channels) through the effects unit with effect ("echo", "reverb" or "flanger")
+    /// engaged from the first frame, at bpm, with time beats and amount (0 to 1); as long as x.
+    #[pyfunction]
+    #[allow(clippy::too_many_arguments)]
+    fn fx_unit<'py>(
+        py: Python<'py>,
+        x: Samples<'py>,
+        channels: usize,
+        sr: u32,
+        effect: &str,
+        bpm: f64,
+        beats: f64,
+        amount: f64,
+    ) -> PyResult<Array<'py>> {
+        array(
+            py,
+            imp::fx_unit(&slice(&x), channels, sr, effect, bpm, beats, amount),
+        )
+    }
+
+    /// fx_unit with the echo.
+    #[pyfunction]
+    fn echo<'py>(
+        py: Python<'py>,
+        x: Samples<'py>,
+        channels: usize,
+        sr: u32,
+        bpm: f64,
+        beats: f64,
+        amount: f64,
+    ) -> PyResult<Array<'py>> {
+        array(py, imp::echo(&slice(&x), channels, sr, bpm, beats, amount))
+    }
+
+    /// fx_unit with the reverb.
+    #[pyfunction]
+    fn reverb<'py>(
+        py: Python<'py>,
+        x: Samples<'py>,
+        channels: usize,
+        sr: u32,
+        bpm: f64,
+        beats: f64,
+        amount: f64,
+    ) -> PyResult<Array<'py>> {
+        array(
+            py,
+            imp::reverb(&slice(&x), channels, sr, bpm, beats, amount),
+        )
+    }
+
+    /// fx_unit with the flanger.
+    #[pyfunction]
+    fn flanger<'py>(
+        py: Python<'py>,
+        x: Samples<'py>,
+        channels: usize,
+        sr: u32,
+        bpm: f64,
+        beats: f64,
+        amount: f64,
+    ) -> PyResult<Array<'py>> {
+        array(
+            py,
+            imp::flanger(&slice(&x), channels, sr, bpm, beats, amount),
+        )
     }
 }

@@ -11,9 +11,10 @@ The vectors are written by [`generate.py`](generate.py) from references that sha
 - the limiter: a brute-force transcription of the gain rule, with the window minimum and the mean recomputed in full for every frame (`math.fsum`), where the crate keeps a sliding minimum and a running sum;
 - the play position in exact fractions, and the interpolation from the Hermite basis functions with Catmull–Rom tangents in 50-digit arithmetic (the crate uses the polynomial's coefficients);
 - cents in 50-digit arithmetic and tempo ratios in exact fractions;
-- keeping the key, where the answer needs no reference: at rate 1 the output is the input itself, and silence stays silence, `round(frames / rate)` frames long.
+- keeping the key, where the answer needs no reference: at rate 1 the output is the input itself, and silence stays silence, `round(frames / rate)` frames long;
+- the effects: beat fractions in exact fractions (`beats · 60 · sr / bpm`) and their nearest whole frame, echo repeat counts from powers in 50-digit arithmetic, the echo by its recurrence written out sample by sample (`y = x + a·r`, line `= x + g·r`, `r` the line `D` frames back), and, where no reference is needed, the input itself at amount 0 and silence for silence.
 
-Nothing in the oracle calls the Rust code. One file is not the oracle's: `keylock-regression.json` is the key-keeping stage's own output at rates other than 1, written by `cargo run --example keylock_vectors`. No independent reference exists for that method, so it is no evidence that the output is right; it pins the output so that the Rust crate, the Python bindings and the WebAssembly bindings give the same numbers and any change shows. Regenerate with:
+Nothing in the oracle calls the Rust code. Two files are not the oracle's: `keylock-regression.json` is the key-keeping stage's own output at rates other than 1, written by `cargo run --example keylock_vectors`, and `fx-regression.json` the reverb's and the flanger's own output on noise, written by `cargo run --example fx_vectors`. No independent reference exists for these methods, so they are no evidence that the output is right; they pin it so that the Rust crate, the Python bindings and the WebAssembly bindings give the same numbers and any change shows. Regenerate the others with:
 
 ```bash
 python vectors/generate.py   # needs numpy, scipy and mpmath
@@ -30,9 +31,11 @@ python vectors/generate.py   # needs numpy, scipy and mpmath
 | [`speed.json`](speed.json) | `play`, `rate_to_cents`, `rate_for_bpm` (1e-15 relative or 1e-12); `position_after` (the stated margin of each case) | as listed |
 | [`keylock.json`](keylock.json) | `key_lock` at rate 1 and on silence | 1e-6 |
 | [`keylock-regression.json`](keylock-regression.json) | `key_lock` at rates 0.5 to 2 (the crate's own output) | 1e-6 |
+| [`fx.json`](fx.json) | `beat_frames`, `echo_delay`, `echo_repeats`, `echo`, `reverb`, `flanger`, `fx_unit` | 1e-12 |
+| [`fx-regression.json`](fx-regression.json) | `reverb`, `flanger` on noise (the crate's own output) | 1e-12 |
 | [`errors.json`](errors.json) | invalid input, in every function (the crate's own input rules, not oracle output) | — |
 
-The ten files hold 200 cases: 160 with expected outputs from the references above, 5 regression cases and 35 invalid inputs that must be rejected.
+The twelve files hold 296 cases: 238 with expected outputs from the references above, 11 regression cases and 47 invalid inputs that must be rejected.
 
 ## Why these tolerances
 
@@ -43,6 +46,7 @@ Tolerances are `max(abs, rel · |expected|)`.
 - **Crossfader, 1e-15:** one `sin` of a value up to π/2, within about one unit in the last place (1.1 × 10⁻¹⁶ at 1).
 - **Limiter, 1e-12:** the crate's running sum of up to `L + 1` envelope values drifts by rounding between its re-sums, once per window; the property tests measured a gain difference of at most 2.4e-14 from the brute-force rule, and the signals stay within ±10.
 - **Keeping the key, 1e-6:** the stage works in 32-bit floats; at rate 1 its output differed from its input by at most 1.4e-7 in the tests, and its WebAssembly build's output from the native build's by at most 6.8e-8 over 2 s.
+- **Effects, 1e-12:** a beat fraction is three exact products and one division (correctly rounded, as is the exact fraction's conversion), a repeat count a whole number; the echo's recurrence has the same operations as the crate in the same order (the send and the level are exactly 1 or the amount), so the two agree to the bit in practice, and 1e-12 only allows for a different order of rounding. The regression cases of the reverb and the flanger are the crate's own output, so a binding that runs the same code gives the same bits; 1e-12 is far below any change to the sound (a diffusion gain moved by 1e-6, or the flanger's feedback, fails them).
 - **Speed:** `play` reads the track at a position computed with at most `2⁻⁵²·(|n·r| + 1)` frames of error (under 10⁻¹³ frames for these cases), times a slope of at most a few units per frame, plus the rounding of a cubic: 1e-12 absolute. `rate_to_cents` is a `log2` (1e-15 relative), `rate_for_bpm` three roundings (under 4 × 10⁻¹⁶ relative). Each `position_after` case carries its own tolerance, the stated margin `Σ 2⁻⁵²·(|nᵢ·rᵢ| + 1)`, and the generator checks that the exact position is farther than that from a whole frame, so the whole part must match exactly.
 
 ## What the cases cover

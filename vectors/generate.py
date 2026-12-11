@@ -18,7 +18,11 @@ Nothing here calls the Rust code, and nothing copies its formulas. The reference
   keeps a sliding minimum and a running sum;
 * the play position: exact fractions (start + n r), and the interpolation from
   the Hermite basis functions in 50-digit arithmetic;
-* cents and tempo ratios: 1200 log2 |r| in 50 digits, and exact fractions.
+* cents and tempo ratios: 1200 log2 |r| in 50 digits, and exact fractions;
+* the effects: beat fractions in exact fractions, echo repeat counts from powers in
+  50 digits, the echo by its recurrence written out sample by sample (y = x + a·r,
+  line = x + g·r, r = the line D frames back), and, where no reference is needed,
+  the input itself at amount 0 and silence for silence.
 
 Run with numpy, scipy and mpmath installed:
 
@@ -473,6 +477,95 @@ def keylock_errors() -> list[dict]:
     ]
 
 
+def fx_cases() -> list[dict]:
+    """The effects unit. Its own random numbers, so that the other files do not change."""
+    rng = np.random.default_rng(20261212)
+    cases = []
+    times = [0.25, 0.5, 0.75, 1.0, 2.0]
+    for sr, bpm in [(48000, 100.0), (48000, 120.0), (48000, 128.0), (44100, 120.0), (48000, 124.0), (96000, 174.3)]:
+        for beats in times:
+            exact = Fraction(beats) * 60 * sr / Fraction(bpm)
+            cases.append(
+                case("mix:ECHO-TIME", "beat_frames", [beats, bpm, sr], float(exact), f"{beats} x 60 x {sr} / {bpm}")
+            )
+            nearest = math.floor(exact + Fraction(1, 2))
+            cases.append(case("mix:ECHO-TIME", "echo_delay", [beats, bpm, sr], nearest, "the nearest whole frame"))
+    for g, db in [(0.6, -90.0), (0.3, -90.0), (0.6, -60.0), (0.95, -90.0), (0.12, -6.0), (0.0, -90.0)]:
+        if g == 0:
+            k = 1
+        else:
+            k = 1
+            while mp.power(mp.mpf(g), k) > mp.power(10, mp.mpf(db) / 20):
+                k += 1
+        cases.append(
+            case("mix:ECHO-DECAY-CODE", "echo_repeats", [g, db], k, f"the smallest k with {g}^k <= 10^({db}/20)")
+        )
+    # The echo by its recurrence: r(n) = line(n - D), line(n) = x(n) + g r(n), y(n) = x(n) + a r(n).
+    for sr, bpm, beats, amount, channels, frames in [
+        (8000, 120.0, 0.25, 1.0, 1, 4200),
+        (8000, 128.0, 0.25, 0.7, 2, 2100),
+        (8000, 300.0, 0.0625, 0.5, 1, 900),
+    ]:
+        d = math.floor(Fraction(beats) * 60 * sr / Fraction(bpm) + Fraction(1, 2))
+        g = 0.6 * amount
+        for kind in ["impulse", "noise"]:
+            if kind == "impulse":
+                x = [0.0] * (frames * channels)
+                x[:channels] = [1.0] * channels
+            else:
+                x = signal(frames, channels, 0.8, rng)
+            line = [0.0] * len(x)
+            y = []
+            for n in range(frames):
+                for c in range(channels):
+                    r = line[(n - d) * channels + c] if n >= d else 0.0
+                    line[n * channels + c] = x[n * channels + c] + g * r
+                    y.append(x[n * channels + c] + amount * r)
+            cases.append(
+                case(
+                    "mix:ECHO-TIME",
+                    "echo",
+                    [x, channels, sr, bpm, beats, amount],
+                    y,
+                    f"{kind}, D = {d} frames, feedback {g:g}",
+                )
+            )
+    for effect in ["echo", "reverb", "flanger"]:
+        x = signal(500, 2, 0.8, rng)
+        cases.append(
+            case("mix:FX-REST", "fx_unit", [x, 2, 8000, effect, 126.0, 0.5, 0.0], x, f"{effect} at amount 0: the input")
+        )
+        cases.append(
+            case(
+                "mix:FX-REST",
+                effect,
+                [[0.0] * 600, 2, 8000, 90.0, 2.0, 1.0],
+                [0.0] * 600,
+                f"{effect}: silence for silence",
+            )
+        )
+    return cases
+
+
+def fx_errors() -> list[dict]:
+    x = [0.1, -0.2, 0.3, -0.4]
+    return [
+        error("echo", [x, 2, 48000, 120.0, 3.0, 0.5], "a time above FX_MAX_BEATS"),
+        error("echo", [x, 2, 48000, 120.0, 0.01, 0.5], "a time below FX_MIN_BEATS"),
+        error("reverb", [x, 2, 48000, 20.0, 1.0, 0.5], "a tempo below FX_MIN_BPM"),
+        error("flanger", [x, 2, 48000, 400.0, 1.0, 0.5], "a tempo above FX_MAX_BPM"),
+        error("echo", [x, 2, 48000, 120.0, 1.0, 1.5], "an amount above 1"),
+        error("echo", [x, 4, 48000, 120.0, 1.0, 0.5], "four channels (the effects take one or two)"),
+        error("echo", [x[:3], 2, 48000, 120.0, 1.0, 0.5], "not a whole number of frames"),
+        error("fx_unit", [x, 2, 48000, "chorus", 120.0, 1.0, 0.5], "an unknown effect"),
+        error("fx_unit", [x, 2, 400000, "echo", 120.0, 1.0, 0.5], "a sample rate above FX_MAX_SR"),
+        error("beat_frames", [1.0, 0.0, 48000], "a tempo of 0"),
+        error("echo_delay", [0.5, 120.0, 4000], "a sample rate below MIN_SR"),
+        error("echo_repeats", [1.0, -90.0], "a feedback of 1"),
+        error("echo_repeats", [0.5, 0.0], "0 dB"),
+    ]
+
+
 if __name__ == "__main__":
     splits, eqs = split_cases()
     write(
@@ -519,8 +612,15 @@ if __name__ == "__main__":
         {"rel": 0, "abs": 1e-6},
     )
     write(
+        "fx",
+        "The effects: beat fractions (exact fractions), echo repeat counts (mpmath), the echo by its recurrence,"
+        " and the input at amount 0.",
+        fx_cases(),
+        {"rel": 0, "abs": 1e-12},
+    )
+    write(
         "errors",
         "Invalid input is rejected with an error in every binding (the crate's own input rules).",
-        error_cases() + keylock_errors(),
+        error_cases() + keylock_errors() + fx_errors(),
         {"rel": 0, "abs": 0},
     )

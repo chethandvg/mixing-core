@@ -95,6 +95,31 @@ fn call(name: &str, a: &[Value]) -> Option<Res> {
                 t.rate_change_frames
             ]))
         }),
+        "beat_frames" => run(&|| Ok(json!(mc::beat_frames(x(0), x(1), int(a, 2)?)?))),
+        "echo_delay" => run(&|| Ok(json!(mc::echo_delay(x(0), x(1), int(a, 2)?)?))),
+        "echo_repeats" => run(&|| Ok(json!(mc::echo_repeats(x(0), x(1))?))),
+        "echo" | "reverb" | "flanger" => run(&|| {
+            Ok(json!(mc::fx_unit(
+                &v(0),
+                int(a, 1)?,
+                int(a, 2)?,
+                name,
+                x(3),
+                x(4),
+                x(5)
+            )?))
+        }),
+        "fx_unit" => run(&|| {
+            Ok(json!(mc::fx_unit(
+                &v(0),
+                int(a, 1)?,
+                int(a, 2)?,
+                str_arg(a, 3),
+                x(4),
+                x(5),
+                x(6)
+            )?))
+        }),
         "rate_to_cents" => run(&|| Ok(json!(mc::rate_to_cents(x(0))?))),
         "rate_for_bpm" => run(&|| Ok(json!(mc::rate_for_bpm(x(0), x(1))?))),
         _ => None,

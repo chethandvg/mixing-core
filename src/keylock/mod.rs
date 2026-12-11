@@ -58,8 +58,8 @@ mod fft;
 mod ring;
 
 use crate::{
-    BLOCK_FRAMES, BUTTERWORTH_Q, Biquad, FLUSH_BELOW, Result, channel_count, frames, require,
-    sample_rate, within,
+    BLOCK_FRAMES, BUTTERWORTH_Q, Biquad, FLUSH_BELOW, Result, channel_count, frames,
+    sample_rate_upto, within,
 };
 use fft::{Bin, Fft, hann};
 use ring::{Ring, TimeMap};
@@ -266,13 +266,7 @@ pub fn key_lock_timing(sr: u32, rate: f64) -> Result<KeyLockTiming> {
 }
 
 fn keylock_sr(sr: u32) -> Result<f64> {
-    require(
-        sr <= KEYLOCK_MAX_SR,
-        "sr",
-        sr as f64,
-        "at most KEYLOCK_MAX_SR (384000)",
-    )?;
-    sample_rate(sr)
+    sample_rate_upto(sr, KEYLOCK_MAX_SR, "at most KEYLOCK_MAX_SR (384000)")
 }
 
 fn rate_arg(rate: f64) -> Result<f64> {

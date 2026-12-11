@@ -9,6 +9,9 @@
 //!
 //! `cargo run --example keylock_vectors`
 
+#[path = "support/regression.rs"]
+mod regression;
+
 use mixing_core::key_lock;
 use serde_json::json;
 use signal_core::SplitMix64;
@@ -44,30 +47,18 @@ fn main() {
             u64::from(sr) + frames as u64,
         );
         let y = key_lock(&x, channels, sr, rate).expect("valid case");
-        let case = json!({
+        cases.push(json!({
             "claim": "mix:KEYLOCK-REALTIME",
             "fn": "key_lock",
             "args": [x, channels, sr, rate],
             "expected": y,
             "note": format!("{sr} Hz, {channels} channel(s), rate {rate}: the crate's own output (regression)"),
-        });
-        cases.push(format!("  {case}"));
+        }));
     }
-    let description = "The key-keeping stage at rates other than 1, as the crate computes it (a regression record, not an independent reference).";
-    let lines = [
-        "{".to_owned(),
-        " \"schema\": \"golden-vectors@1\",".to_owned(),
-        format!(" \"description\": \"{description}\","),
-        " \"tolerance\": {\"rel\": 0, \"abs\": 1e-06},".to_owned(),
-        " \"cases\": [".to_owned(),
-        cases.join(",\n"),
-        " ]".to_owned(),
-        "}".to_owned(),
-    ];
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/vectors/keylock-regression.json"
+    regression::write(
+        "keylock-regression",
+        "The key-keeping stage at rates other than 1, as the crate computes it (a regression record, not an independent reference).",
+        "1e-06",
+        &cases,
     );
-    std::fs::write(path, lines.join("\n") + "\n").expect("write");
-    println!("wrote {path}");
 }

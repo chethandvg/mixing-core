@@ -64,6 +64,22 @@ def test_key_lock_keeps_length_and_gives_back_the_input_at_rate_one():
         mc.key_lock(x, 2, 8000, 2.5)
 
 
+def test_effects_keep_time_and_pass_the_input_at_rest():
+    x = np.zeros(3 * 6000 + 1)
+    x[0] = 1.0
+    y = mc.echo(x, 1, 48000, 120.0, 0.25, 1.0)
+    assert isinstance(y, np.ndarray) and np.flatnonzero(y).tolist() == [0, 6000, 12000, 18000]
+    assert mc.echo_delay(0.75, 128.0, 48000) == 16875 and mc.beat_frames(0.25, 128.0, 48000) == 5625.0
+    assert mc.echo_repeats(mc.ECHO_FEEDBACK, -90.0) == 21
+    rng = np.random.default_rng(3)
+    z = rng.uniform(-0.5, 0.5, 2 * 800)
+    for effect in ("echo", "reverb", "flanger"):
+        assert np.array_equal(mc.fx_unit(z, 2, 8000, effect, 120.0, 0.5, 0.0), z)
+    assert (mc.FX_TIMES, mc.FX_MIN_BPM, mc.FX_MAX_BPM) == ([0.25, 0.5, 0.75, 1.0, 2.0], 40.0, 300.0)
+    with pytest.raises(ValueError, match="effect"):
+        mc.fx_unit(z, 2, 8000, "chorus", 120.0, 0.5, 0.5)
+
+
 def test_errors():
     with pytest.raises(ValueError, match="curve"):
         mc.crossfade_gains(0.5, "linear")

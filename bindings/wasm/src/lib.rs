@@ -211,3 +211,84 @@ pub fn rate_to_cents(rate: f64) -> Result<f64, JsError> {
 pub fn rate_for_bpm(track_bpm: f64, target_bpm: f64) -> Result<f64, JsError> {
     Ok(imp::rate_for_bpm(track_bpm, target_bpm)?)
 }
+
+/// A beat fraction at a tempo, in frames: `beats · 60 · sr / bpm`.
+#[wasm_bindgen]
+pub fn beat_frames(beats: f64, bpm: f64, sr: f64) -> Result<f64, JsError> {
+    Ok(imp::beat_frames(beats, bpm, whole("sr", sr)?)?)
+}
+
+/// The echo's delay: `beat_frames` rounded to the nearest whole frame.
+#[wasm_bindgen]
+pub fn echo_delay(beats: f64, bpm: f64, sr: f64) -> Result<f64, JsError> {
+    Ok(imp::echo_delay(beats, bpm, whole("sr", sr)?)? as f64)
+}
+
+/// How many repeats an echo with this feedback needs before a repeat is `db` (negative) below the first.
+#[wasm_bindgen]
+pub fn echo_repeats(feedback: f64, db: f64) -> Result<f64, JsError> {
+    Ok(f64::from(imp::echo_repeats(feedback, db)?))
+}
+
+/// `x` (1 or 2 channels) through the effects unit with `effect` (`"echo"`, `"reverb"` or
+/// `"flanger"`) engaged from the first frame, at `bpm`, with time `beats` and `amount` (0 to 1);
+/// as long as `x`.
+#[wasm_bindgen]
+pub fn fx_unit(
+    x: &[f64],
+    channels: f64,
+    sr: f64,
+    effect: &str,
+    bpm: f64,
+    beats: f64,
+    amount: f64,
+) -> Result<Vec<f64>, JsError> {
+    Ok(imp::fx_unit(
+        x,
+        whole("channels", channels)?,
+        whole("sr", sr)?,
+        effect,
+        bpm,
+        beats,
+        amount,
+    )?)
+}
+
+/// `fx_unit` with the echo.
+#[wasm_bindgen]
+pub fn echo(
+    x: &[f64],
+    channels: f64,
+    sr: f64,
+    bpm: f64,
+    beats: f64,
+    amount: f64,
+) -> Result<Vec<f64>, JsError> {
+    fx_unit(x, channels, sr, "echo", bpm, beats, amount)
+}
+
+/// `fx_unit` with the reverb.
+#[wasm_bindgen]
+pub fn reverb(
+    x: &[f64],
+    channels: f64,
+    sr: f64,
+    bpm: f64,
+    beats: f64,
+    amount: f64,
+) -> Result<Vec<f64>, JsError> {
+    fx_unit(x, channels, sr, "reverb", bpm, beats, amount)
+}
+
+/// `fx_unit` with the flanger.
+#[wasm_bindgen]
+pub fn flanger(
+    x: &[f64],
+    channels: f64,
+    sr: f64,
+    bpm: f64,
+    beats: f64,
+    amount: f64,
+) -> Result<Vec<f64>, JsError> {
+    fx_unit(x, channels, sr, "flanger", bpm, beats, amount)
+}
